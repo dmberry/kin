@@ -220,3 +220,8 @@ details .inner { padding: 4px 0 8px 18px; }
 .lock input { padding: 7px 10px; border: 1px solid var(--grey); border-radius: var(--radius); background: var(--bg); font: 500 15px var(--sans); }
 .lock .btn { align-self: flex-start; padding: 5px 16px; font-size: 13px; background: var(--ultra); color: var(--bg); border-color: var(--ultra); }
 .lock-msg { min-height: 1.5em; color: var(--err); font: 500 13px var(--sans); }
+
+/* a place or church with a page about it */
+a.pl { color: inherit; text-decoration: underline dotted var(--faint); text-underline-offset: 2px; }
+a.pl:hover { color: var(--ultra); text-decoration-style: solid; }
+a.pl::after { content: "\2197"; font: 500 9px var(--sans); color: var(--faint); margin-left: 1px; vertical-align: 3px; }

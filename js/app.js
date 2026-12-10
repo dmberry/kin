@@ -117,6 +117,20 @@
   function todos(id) {        // the bullets of a person's "Open questions"
     return String(P[id].open || '').split('\n').filter(function (l) { return /^\s*- /.test(l); }).map(function (l) { return l.replace(/^\s*- /, '').trim(); });
   }
+  // Places and churches the records name, linked to a page about them (family/places.json)
+  var PLACE = {}, PLACE_RE = null;
+  (D.places || []).forEach(function (pl) { (pl.match || []).forEach(function (m) { PLACE[m.toLowerCase()] = pl; }); });
+  if (Object.keys(PLACE).length) {
+    PLACE_RE = new RegExp('\\b(' + Object.keys(PLACE).sort(function (a, b) { return b.length - a.length; }).map(function (m) { return m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')\\b', 'gi');
+  }
+  function placed(text) {       // text made safe, with the places in it as links that open in a new tab
+    text = String(text == null ? '' : text);
+    if (!PLACE_RE) return esc(text);
+    return text.split(PLACE_RE).map(function (part, i) {
+      var pl = i % 2 ? PLACE[part.toLowerCase()] : null;
+      return pl ? '<a class="pl" href="' + esc(pl.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(pl.title) + ': opens in a new tab">' + esc(part) + '</a>' : esc(part);
+    }).join('');
+  }
   function sexClass(id) { var x = (P[id].sex || '')[0]; return x === 'M' ? 'sx-m' : x === 'F' ? 'sx-f' : ''; }
   function shortName(id, beside) {      // given names only, where the surname is the same as the person's beside them
     var p = P[id], sn = p.surname || '';
@@ -306,7 +320,7 @@
       (path && path.length > 2 ? '<h4>From ' + (KNOWN ? 'you' : esc(first(ROOT))) + '</h4>' + pathHTML(path) : '') +
       (mine.length ? '<h4>Checks</h4>' + mine.map(function (c) { return '<p><span class="chip ' + c.level + '">' + esc(c.kind) + '</span> ' + esc(c.text) + '</p>'; }).join('') : '') +
       '<h3>Facts</h3>' + ((p.facts || []).length ? '<table><thead><tr><th>Fact</th><th>Value</th><th>Source</th><th>Where found</th></tr></thead><tbody>' +
-        p.facts.map(function (f) { return '<tr><td style="white-space:nowrap">' + grade(f[2]) + esc(f[0]) + '</td><td>' + esc(f[1]) + '</td><td class="small">' + f[3].map(function (s) { return S[s] ? '<span title="' + esc(s) + '">' + esc(S[s].title) + '</span>' : esc(s); }).join('; ') + '</td><td class="dim small">' + esc(f[4]) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="dim">None recorded.</p>') +
+        p.facts.map(function (f) { return '<tr><td style="white-space:nowrap">' + grade(f[2]) + esc(f[0]) + '</td><td>' + placed(f[1]) + '</td><td class="small">' + f[3].map(function (s) { return S[s] ? '<span title="' + esc(s) + '">' + esc(S[s].title) + '</span>' : esc(s); }).join('; ') + '</td><td class="dim small">' + esc(f[4]) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="dim">None recorded.</p>') +
       (houses.length ? '<h3>Households</h3><table><tbody>' + houses.map(houseRow).join('') + '</tbody></table>' : '') +
       (p.story ? '<h3>Story</h3>' + md(p.story) : '') +
       (p.findings ? '<h3>Findings</h3><div class="findings">' + md(p.findings) + '</div>' : '') +
@@ -314,7 +328,7 @@
       (srcs.length ? '<h3>Sources</h3><ul class="small">' + srcs.map(function (s) { return '<li>' + esc(s) + ' · ' + esc(S[s].title) + (K.isTree(s) ? ' <span class="chip trees">tree</span>' : '') + '</li>'; }).join('') + '</ul>' : '');
   };
   function pathHTML(path) { return '<div class="path">' + path.map(function (s, i) { return (i ? '<span class="step">→ ' + esc(s.step) + '</span>' : '') + '<a class="chip" href="' + href({ tab: 'person', p: s.id }) + '">' + esc(P[s.id].name) + '</a>'; }).join('') + '</div>'; }
-  function houseRow(h) { return '<tr><td class="num">' + (h.year || '') + '</td><td>' + esc(h.place) + '</td><td class="dim small">' + esc(h.ref) + '</td><td>' + h.members.map(function (m) { return link(m); }).join(', ') + '</td></tr>'; }
+  function houseRow(h) { return '<tr><td class="num">' + (h.year || '') + '</td><td>' + placed(h.place) + '</td><td class="dim small">' + esc(h.ref) + '</td><td>' + h.members.map(function (m) { return link(m); }).join(', ') + '</td></tr>'; }
 
   V.people = function () {
     var q = st.q.toLowerCase(), rows = K.ids.filter(inScope).filter(function (id) { return !st.direct || rootAnc.has(id) || id === ROOT; })
@@ -327,7 +341,7 @@
     return '<h2>People</h2><div class="tools"><input type="search" id="q" placeholder="Name, place, occupation" value="' + esc(st.q) + '" size="26">' +
       '<label><input type="checkbox" id="direct"' + (st.direct ? ' checked' : '') + '> Direct ancestors only</label><span>' + rows.length + ' of ' + K.ids.length + ', ' + sideWord() + (rows.length > shown.length ? '; first ' + shown.length + ' shown' : '') + '</span></div>' +
       '<table><thead><tr>' + th('name', 'Name') + th('born', 'Born') + th('place', 'Birthplace') + th('died', 'Died') + th('occ', 'Occupation') + '<th>To ' + (KNOWN ? 'you' : esc(first(ROOT))) + '</th><th>Evidence</th></tr></thead><tbody>' +
-      shown.map(function (id) { var p = P[id]; return '<tr><td>' + grade(p.grade) + link(id) + '</td><td>' + esc(yr(p.b)) + '</td><td>' + esc(p.bp || '') + '</td><td>' + esc(yr(p.d)) + '</td><td>' + esc(occ(id)) + '</td><td class="dim">' + esc(relTo(id)) + '</td><td>' + standingChip(id) + '</td></tr>'; }).join('') + '</tbody></table>';
+      shown.map(function (id) { var p = P[id]; return '<tr><td>' + grade(p.grade) + link(id) + '</td><td>' + esc(yr(p.b)) + '</td><td>' + placed(p.bp || '') + '</td><td>' + esc(yr(p.d)) + '</td><td>' + esc(occ(id)) + '</td><td class="dim">' + esc(relTo(id)) + '</td><td>' + standingChip(id) + '</td></tr>'; }).join('') + '</tbody></table>';
   };
 
   V.relation = function () {
