@@ -8,7 +8,14 @@
   var main = document.getElementById('view');
 
   function start(D) {
-  var K = window.KinEngine(D), P = K.people, S = K.sources, ROOT = K.root && P[K.root] ? K.root : K.ids[0], START = D.start && P[D.start] ? D.start : ROOT;
+  var K = window.KinEngine(D), P = K.people, S = K.sources, TREE_ROOT = K.root && P[K.root] ? K.root : K.ids[0], START = D.start && P[D.start] ? D.start : TREE_ROOT;
+  // Who "you" is. ROOT is the person relationships are stated from: the one the viewer picked with
+  // "This is me" (kept in this browser), or the tree's own root. KNOWN says whether to write "your":
+  // yes once someone has picked, and on the owner's unlocked copy, where the root is the owner.
+  var picked = null;
+  try { picked = localStorage.getItem('kin.me'); } catch (err) { /* private browsing */ }
+  var ROOT = picked && P[picked] ? picked : TREE_ROOT, KNOWN = !!(picked && P[picked]) || !D.shared;
+  D.root = ROOT; D.known = KNOWN;
   var st = { tab: 'overview', p: START, side: 'all', gens: null, sibs: localStorage.getItem('kin.sibs') === '1', q: '', sort: 'name', dir: 1, direct: false, a: ROOT, b: '', folded: {} };
   var rootAnc = K.ancestors(ROOT), CHECKS = K.checks(), HOUSES = K.households();
   var TABS = [['overview', 'Overview'], ['pedigree', 'Tree'], ['fan', 'Fan'], ['person', 'Person'], ['people', 'People'],
@@ -31,7 +38,23 @@
   function scope() { return K.side(ROOT, st.side); }
   function inScope(id) { var s = scope(); return !s || s.has(id); }
   function sideWord() { return st.side === 'father' ? "father's side" : st.side === 'mother' ? "mother's side" : 'both sides'; }
-  function relTo(id) { if (id === ROOT) return 'you'; var r = K.relationship(ROOT, id); return r ? r.text : ''; }
+  function relTo(id) { if (id === ROOT) return KNOWN ? 'you' : ''; var r = K.relationship(ROOT, id); return r ? r.text : ''; }
+  function first(id) { return P[id].name.split(' ')[0]; }
+  function whose() { return KNOWN ? 'your' : first(ROOT) + '’s'; }
+  function relPhrase(id) { var r = relTo(id); return !r ? '' : r === 'you' ? 'you' : whose() + ' ' + r; }
+  function setMe(id) {
+    ROOT = id && P[id] ? id : TREE_ROOT; KNOWN = !!(id && P[id]) || !D.shared;
+    D.root = ROOT; D.known = KNOWN;
+    try { if (id && P[id]) localStorage.setItem('kin.me', id); else localStorage.removeItem('kin.me'); } catch (err) { /* not kept */ }
+    rootAnc = K.ancestors(ROOT);
+    render();
+  }
+  function meButton(id) {      // on a person: say this is you, or take it back
+    var kept = null;
+    try { kept = localStorage.getItem('kin.me'); } catch (err) { /* none */ }
+    if (kept === id) return '<button class="btn" data-me="">Not me</button>';
+    return KNOWN && id === ROOT ? '' : '<button class="btn" data-me="' + esc(id) + '">This is me</button>';
+  }
   function grade(g) { return '<i class="grade ' + esc(g || 'F') + '" title="' + ({ D: 'Documented', P: 'Probable', H: 'Possible' }[g] || 'Family information') + '"></i>'; }
   function standingChip(id) {
     var s = K.standing(id);
@@ -75,7 +98,7 @@
     row('Work', esc(o) || (child(id) ? '' : '<span class="dim">unknown</span>'));
     row('Married', sp.map(function (x) { return esc(P[x].name); }).join(', '));
     row('Children', kids.length ? kids.length + ': ' + kids.map(function (x) { return esc(shortName(x, id)); }).join(', ') : '');
-    return avatar(id, 'hc-photo') + '<div class="hc-name ' + sexClass(id) + '">' + esc(p.name) + '</div>' + (rel ? '<div class="hc-rel">' + esc(rel === 'you' ? 'you' : 'your ' + rel) + '</div>' : '') +
+    return avatar(id, 'hc-photo') + '<div class="hc-name ' + sexClass(id) + '">' + esc(p.name) + '</div>' + (rel ? '<div class="hc-rel">' + esc(relPhrase(id)) + '</div>' : '') +
       '<dl>' + rows + '</dl>' + (todos(id).length ? '<div class="hc-todo"><b class="todo-i">i</b> To look up<ul>' + todos(id).slice(0, 3).map(function (x) { return '<li>' + esc(x.length > 230 ? x.slice(0, 228) + '…' : x) + '</li>'; }).join('') + '</ul>' + (todos(id).length > 3 ? '<span class="dim">and ' + (todos(id).length - 3) + ' more on the person page</span>' : '') + '</div>' : '') + '<div class="hc-foot">' + standingChip(id) + '<span class="dim">' + (p.facts || []).length + ' facts</span></div>';
   }
   // a person's picture, or a blank head and shoulders in the colour of their sex where there is none
@@ -123,7 +146,7 @@
     return '<span class="seg" role="group" aria-label="Side of the family">' + [['all', 'All', 'Both sides of the family'], ['father', 'Father', "Father's side"], ['mother', 'Mother', "Mother's side"]].map(function (o) {
       return '<button data-side="' + o[0] + '" title="' + o[2] + '"' + (st.side === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</span>';
   }
-  function personTitle(id) { return '<h2>' + esc(P[id].name) + '</h2><span class="dim">' + esc(life(id)) + '</span>' + (relTo(id) ? '<span class="chip rel">' + esc(relTo(id)) + '</span>' : ''); }
+  function personTitle(id) { return '<h2>' + esc(P[id].name) + '</h2><span class="dim">' + esc(life(id)) + '</span>' + (relTo(id) ? '<span class="chip rel">' + esc(KNOWN ? relTo(id) : relPhrase(id)) + '</span>' : ''); }
   var SIDED = { overview: 1, pedigree: 1, fan: 1, people: 1, checks: 1, households: 1, places: 1, surnames: 1 };
   var tb = { title: '', items: '' };
 
@@ -142,7 +165,7 @@
     }).join('');
     function lineHTML(r) { return '<ol class="line">' + K.line(ROOT, r).map(function (id) { return '<li>' + linkLife(id) + (town(P[id].bp) ? ' <span class="dim small">' + esc(town(P[id].bp)) + '</span>' : '') + '</li>'; }).join('') + '</ol>'; }
     var chk = CHECKS.filter(function (c) { return inScope(c.id); });
-    return '<h2>' + esc(D.project) + '</h2><p class="lede">' + esc(P[ROOT].name) + ' is the root. Showing ' + sideWord() + '. Data exported ' + esc(String(D.made).replace('T', ' ')) + '.</p>' +
+    return '<h2>' + esc(D.project) + '</h2><p class="lede">' + (KNOWN ? 'You are ' + esc(P[ROOT].name) + '.' : 'Relationships are given from ' + esc(P[ROOT].name) + ' until you say who you are.') + ' Showing ' + sideWord() + '. Data exported ' + esc(String(D.made).replace('T', ' ')) + '.</p>' +
       '<div class="tiles">' +
       tile(list.length, sc ? 'people on this side' : 'people') + tile(anc.length, 'direct ancestors') + tile(years.length ? Math.min.apply(null, years) : '–', 'earliest birth year') +
       tile(stand.record, 'ancestors citing a record') + tile(stand.trees, 'ancestors resting on trees only') + tile(chk.length, 'checks raised') + '</div>' +
@@ -276,11 +299,11 @@
     var path = id !== ROOT ? K.path(ROOT, id) : null;
     return '<div class="person-head">' + avatar(id, 'big') +
       '<h2>' + grade(p.grade) + esc(p.name) + '</h2><span class="dim">' + esc(life(id)) + '</span>' +
-      (rel ? '<span class="chip rel">' + esc(rel) + '</span>' : '') + standingChip(id) + (p.living ? '<span class="chip">living</span>' : '') + '</div>' +
-      '<div class="tools"><a class="btn" href="' + href({ tab: 'pedigree' }) + '">Tree</a><a class="btn" href="' + href({ tab: 'fan' }) + '">Fan</a>' + (o ? '<span>' + esc(o) + '</span>' : '') + '<span class="dim">' + esc(id) + '</span></div>' +
+      (rel ? '<span class="chip rel">' + esc(KNOWN ? rel : relPhrase(id)) + '</span>' : '') + standingChip(id) + (p.living ? '<span class="chip">living</span>' : '') + '</div>' +
+      '<div class="tools">' + meButton(id) + '<a class="btn" href="' + href({ tab: 'pedigree' }) + '">Tree</a><a class="btn" href="' + href({ tab: 'fan' }) + '">Fan</a>' + (o ? '<span>' + esc(o) + '</span>' : '') + '<span class="dim">' + esc(id) + '</span></div>' +
       '<dl class="kin">' + row(p.fg === 'H' ? 'Father, possibly' : 'Father', p.f && P[p.f] ? [p.f] : []) + row('Or father', cands(p.fc)) +
       row(p.mg === 'H' ? 'Mother, possibly' : 'Mother', p.m && P[p.m] ? [p.m] : []) + row('Or mother', cands(p.mc)) + row('Married', K.spouses(id)) + row('Children', K.children(id)) + row('Siblings', K.siblings(id)) + '</dl>' +
-      (path && path.length > 2 ? '<h4>From ' + esc(P[ROOT].name.split(' ')[0]) + '</h4>' + pathHTML(path) : '') +
+      (path && path.length > 2 ? '<h4>From ' + (KNOWN ? 'you' : esc(first(ROOT))) + '</h4>' + pathHTML(path) : '') +
       (mine.length ? '<h4>Checks</h4>' + mine.map(function (c) { return '<p><span class="chip ' + c.level + '">' + esc(c.kind) + '</span> ' + esc(c.text) + '</p>'; }).join('') : '') +
       '<h3>Facts</h3>' + ((p.facts || []).length ? '<table><thead><tr><th>Fact</th><th>Value</th><th>Source</th><th>Where found</th></tr></thead><tbody>' +
         p.facts.map(function (f) { return '<tr><td style="white-space:nowrap">' + grade(f[2]) + esc(f[0]) + '</td><td>' + esc(f[1]) + '</td><td class="small">' + f[3].map(function (s) { return S[s] ? '<span title="' + esc(s) + '">' + esc(S[s].title) + '</span>' : esc(s); }).join('; ') + '</td><td class="dim small">' + esc(f[4]) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="dim">None recorded.</p>') +
@@ -303,7 +326,7 @@
     function th(k, label) { return '<th data-sort="' + k + '">' + label + (st.sort === k ? (st.dir > 0 ? ' ▲' : ' ▼') : '') + '</th>'; }
     return '<h2>People</h2><div class="tools"><input type="search" id="q" placeholder="Name, place, occupation" value="' + esc(st.q) + '" size="26">' +
       '<label><input type="checkbox" id="direct"' + (st.direct ? ' checked' : '') + '> Direct ancestors only</label><span>' + rows.length + ' of ' + K.ids.length + ', ' + sideWord() + (rows.length > shown.length ? '; first ' + shown.length + ' shown' : '') + '</span></div>' +
-      '<table><thead><tr>' + th('name', 'Name') + th('born', 'Born') + th('place', 'Birthplace') + th('died', 'Died') + th('occ', 'Occupation') + '<th>To ' + esc(P[ROOT].name.split(' ')[0]) + '</th><th>Evidence</th></tr></thead><tbody>' +
+      '<table><thead><tr>' + th('name', 'Name') + th('born', 'Born') + th('place', 'Birthplace') + th('died', 'Died') + th('occ', 'Occupation') + '<th>To ' + (KNOWN ? 'you' : esc(first(ROOT))) + '</th><th>Evidence</th></tr></thead><tbody>' +
       shown.map(function (id) { var p = P[id]; return '<tr><td>' + grade(p.grade) + link(id) + '</td><td>' + esc(yr(p.b)) + '</td><td>' + esc(p.bp || '') + '</td><td>' + esc(yr(p.d)) + '</td><td>' + esc(occ(id)) + '</td><td class="dim">' + esc(relTo(id)) + '</td><td>' + standingChip(id) + '</td></tr>'; }).join('') + '</tbody></table>';
   };
 
@@ -374,7 +397,7 @@
     K.ids.forEach(function (id) { todos(id).forEach(function (t) { wanted.push({ id: id, text: t, gen: rootAnc.has(id) ? rootAnc.get(id).gen : 99 }); }); });
     wanted.sort(function (x, y) { return x.gen - y.gen || P[x.id].name.localeCompare(P[y.id].name); });
     var wantedHTML = '<h2><b class="todo-i">i</b> To look up</h2><p class="lede">What is wanted for each person, from their record. Direct ancestors first. A person with this mark in the tree has an entry here.</p>' +
-      (wanted.length ? '<table><thead><tr><th>Person</th><th>To ' + esc(P[ROOT].name.split(' ')[0]) + '</th><th>Wanted</th></tr></thead><tbody>' + wanted.map(function (w) {
+      (wanted.length ? '<table><thead><tr><th>Person</th><th>To ' + (KNOWN ? 'you' : esc(first(ROOT))) + '</th><th>Wanted</th></tr></thead><tbody>' + wanted.map(function (w) {
         return '<tr><td style="white-space:nowrap">' + linkLife(w.id) + '</td><td class="dim" style="white-space:nowrap">' + esc(relTo(w.id)) + '</td><td>' + esc(w.text) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="empty-note">Nothing listed.</p>');
     return wantedHTML + '<h2 style="margin-top:26px">Research queue</h2><p class="lede">The leads kintrace will work, in its own order of chance × value ÷ cost.</p>' +
       (leads.length ? '<table><thead><tr><th>Lead</th><th>Status</th><th class="num">Priority</th><th>Person</th><th>Goal</th><th>Record sets</th></tr></thead><tbody>' + leads.map(function (l) {
@@ -417,11 +440,23 @@
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('kin.theme', theme);
   });
-  document.getElementById('find').addEventListener('change', function () { var id = fromLabel(this.value); if (id) { this.value = ''; go({ tab: 'person', p: id }); } });
+  var findBox = document.getElementById('find'), meBtn = document.getElementById('me'), choosing = false;
+  function meLabel() { meBtn.textContent = KNOWN ? 'You: ' + first(ROOT) : 'Who are you?'; meBtn.title = KNOWN ? 'You are ' + P[ROOT].name + '. Click to change' : 'Say who you are, and relationships are given from you'; }
+  meBtn.hidden = false;
+  meBtn.addEventListener('click', function () { choosing = true; findBox.value = ''; findBox.placeholder = 'Type your own name, then pick it'; findBox.focus(); });
+  findBox.addEventListener('blur', function () { setTimeout(function () { choosing = false; findBox.placeholder = 'Find a person'; }, 300); });
+  findBox.addEventListener('change', function () {
+    var id = fromLabel(this.value);
+    if (!id) return;
+    this.value = '';
+    if (choosing) { choosing = false; findBox.placeholder = 'Find a person'; setMe(id); meLabel(); go({ tab: 'pedigree', p: id }); }
+    else go({ tab: 'person', p: id });
+  });
 
   document.addEventListener('click', function (e) {
-    var t = e.target.closest ? e.target.closest('[data-q],[data-sort],[data-p],[data-side],[data-act],[data-fold]') : null;
+    var t = e.target.closest ? e.target.closest('[data-q],[data-sort],[data-p],[data-side],[data-act],[data-fold],[data-me]') : null;
     if (!t) return;
+    if (t.dataset.me != null) { setMe(t.dataset.me || null); meLabel(); return; }
     if (t.dataset.fold) { st.folded[t.dataset.fold] = !st.folded[t.dataset.fold]; e.preventDefault(); return render(true); }
     if (t.dataset.side) return go({ side: t.dataset.side });
     if (t.dataset.act) {
@@ -473,12 +508,13 @@
   window.addEventListener('hashchange', function () { var was = st.tab; read(); if (was !== st.tab && st.tab !== 'people') st.q = st.tab === 'households' ? '' : st.q; render(); });
   read();
   render();
+  meLabel();
   }
 
   // ---------- where the data comes from ----------
   // On this computer, data/family.js has set window.KIN_DATA. On the web there is no such file:
   // family.enc holds the same data encrypted (tools/publish.js), opened here with a passphrase.
-  function chrome(on) { ['tabs', 'toolbar', 'find'].forEach(function (id) { document.getElementById(id).hidden = !on; }); }
+  function chrome(on) { ['tabs', 'toolbar', 'find', 'me'].forEach(function (id) { document.getElementById(id).hidden = !on; }); }
   async function decrypt(buf, pass) {
     var b = new Uint8Array(buf), dv = new DataView(buf);
     if (String.fromCharCode(b[0], b[1], b[2], b[3]) !== 'KIN1') throw new Error('format');

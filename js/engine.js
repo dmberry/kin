@@ -177,7 +177,7 @@
       }
       return null;
     }
-    function possessive(a) { return a === data.root ? 'your' : 'their'; }
+    function possessive(a) { return a === data.root && data.known !== false ? 'your' : 'their'; }   // data.known: the viewer has said who they are
 
     function path(a, b) {
       if (!P[a] || !P[b]) return null;
