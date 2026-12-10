@@ -57,7 +57,7 @@
     var p = P[id], o = occ(id), meta = [life(id), town(p.bp)].filter(Boolean).join(' · ');
     var thumb = avatar(id);
     return '<a class="pbox ' + sexClass(id) + ' ' + (K.standing(id) === 'trees' ? 'trees ' : '') + (cls || '') + '" style="' + (style || '') + '" href="' + href({ p: id }) + '" data-card="' + esc(id) + '">' +
-      thumb + (todos(id).length ? '<b class="todo-i" title="Something to look up">i</b>' : '') + '<span class="txt"><span class="nm">' + esc(p.name) + '</span>' + (o ? '<span class="oc">' + esc(o.toLowerCase()) + '</span>' : '') + '<span class="dt">' + esc(meta) + '</span></span></a>';
+      thumb + (todos(id).length ? '<b class="todo-i" title="Something to look up">i</b>' : '') + '<span class="txt"><span class="nm">' + esc(p.name) + '</span>' + (o ? '<span class="oc">' + esc(o.toLowerCase()) + '</span>' : child(id) ? '' : '<span class="oc unk">job: unknown</span>') + '<span class="dt">' + esc(meta) + '</span></span></a>';
   }
   var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   function longDate(s) {
@@ -72,7 +72,7 @@
     function row(label, text) { if (text) rows += '<dt>' + label + '</dt><dd>' + text + '</dd>'; }
     row('Born', esc([longDate(p.b), p.bp].filter(Boolean).join(', ')));
     row('Died', esc([longDate(p.d), p.dp].filter(Boolean).join(', ')) || (p.living ? 'living' : ''));
-    row('Work', esc(o));
+    row('Work', esc(o) || (child(id) ? '' : '<span class="dim">unknown</span>'));
     row('Married', sp.map(function (x) { return esc(P[x].name); }).join(', '));
     row('Children', kids.length ? kids.length + ': ' + kids.map(function (x) { return esc(shortName(x, id)); }).join(', ') : '');
     return avatar(id, 'hc-photo') + '<div class="hc-name ' + sexClass(id) + '">' + esc(p.name) + '</div>' + (rel ? '<div class="hc-rel">' + esc(rel === 'you' ? 'you' : 'your ' + rel) + '</div>' : '') +
@@ -86,6 +86,10 @@
     return '<svg class="thumb stub ' + sexClass(id) + ' ' + (cls || '') + '" viewBox="0 0 32 32" aria-hidden="true"><circle class="bg" cx="16" cy="16" r="16"/>' +
       (f ? '<path class="hair" d="M8.6 20.5V12.6C8.6 8 11.8 5 16 5s7.4 3 7.4 7.6v7.9z"/>' : '') +
       '<circle cx="16" cy="12.4" r="5.4"/><path d="M4.5 32c0-7.6 5-12 11.500-12s11.5 4.400 11.5 12z"/></svg>';
+  }
+  function child(id) {        // died before 14, or is under 14 now: no job to be unknown
+    var b = K.year(id), d = K.deathYear(id);
+    return !!b && ((d && d - b < 14) || (!d && new Date().getFullYear() - b < 14));
   }
   function todos(id) {        // the bullets of a person's "Open questions"
     return String(P[id].open || '').split('\n').filter(function (l) { return /^\s*- /.test(l); }).map(function (l) { return l.replace(/^\s*- /, '').trim(); });
