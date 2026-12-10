@@ -123,11 +123,22 @@ ol.line li { padding: 1px 0; }
 .pbox.focus { outline: 2px solid var(--verm); outline-offset: -1px; }
 .pbox.more { border-right: 3px solid var(--ultra); }
 .pbox.end { border-right: 3px dotted var(--verm); }
+.pbox.maybe { border-style: dashed; border-color: var(--grey); border-left-style: solid; }
+.pbox.maybe .nm::after { content: " ?"; color: var(--verm); }
+.ped > svg path.maybe { stroke-dasharray: 5 4; }
+.todo-i { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 50%; background: var(--verm); color: #fff; font: italic 700 10px/1 Georgia, serif; vertical-align: 1px; }
+.pbox > .todo-i { position: absolute; right: 3px; top: 3px; width: 12px; height: 12px; font-size: 9px; }
+.pbox.sib > .todo-i { top: 4px; }
+.pbox.more > .todo-i, .pbox.end > .todo-i { right: 5px; }
+.hc-todo { margin: 2px 0 7px; padding-top: 6px; border-top: 1px solid var(--rule); font: 600 11.5px var(--sans); color: var(--grey); }
+.hc-todo ul { margin: 3px 0 2px; padding-left: 16px; font: 400 12px/1.35 var(--serif); color: var(--text); }
+.hc-todo li { margin-bottom: 3px; }
+h2 .todo-i, h3 .todo-i { width: 17px; height: 17px; font-size: 12px; vertical-align: 3px; margin-right: 4px; }
 .pbox.empty { border: 1px dashed var(--rule); color: var(--faint); font: 500 10.5px var(--sans); justify-content: center; padding: 0 4px; white-space: nowrap; }
 .pbox .txt { min-width: 0; flex: 1; }
 .pbox .nm { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: 400 12.5px/1.12 var(--head); color: var(--ink); }
 .pbox .dt { display: block; font: 500 10.5px/1.3 var(--sans); color: var(--grey); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pbox .oc { font-style: italic; }
+.pbox .oc { display: block; font: italic 500 9.5px/1.25 var(--sans); color: var(--grey); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .thumb { border-radius: 50%; object-fit: cover; flex: none; }
 .thumb.stub .bg { fill: var(--bg); }
 .thumb.stub circle, .thumb.stub path { fill: var(--g-f); opacity: 0.55; }
@@ -165,7 +176,7 @@ ol.line li { padding: 1px 0; }
 /* person */
 .person-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
 .person-head h2 { font-size: 28px; }
-.kin { display: grid; grid-template-columns: 90px 1fr; gap: 3px 10px; margin: 10px 0; font-size: 13.5px; }
+.kin { display: grid; grid-template-columns: 110px 1fr; gap: 3px 10px; margin: 10px 0; font-size: 13.5px; }
 .kin dt { font: 600 11.5px/1.9 var(--sans); color: var(--grey); }
 .kin dd { margin: 0; }
 .findings { font-size: 13px; }
@@ -181,7 +192,7 @@ details .inner { padding: 4px 0 8px 18px; }
 .empty-note { color: var(--grey); font-style: italic; padding: 20px 0; }
 
 /* the card shown over a box in the tree */
-.hovercard { position: fixed; z-index: 20; width: 270px; padding: 9px 11px 8px; background: var(--bg); border: 1px solid var(--grey); border-radius: var(--radius); box-shadow: 0 6px 22px rgba(0, 0, 0, 0.18); pointer-events: none; font-size: 12.5px; }
+.hovercard { position: fixed; z-index: 20; width: 300px; padding: 9px 11px 8px; background: var(--bg); border: 1px solid var(--grey); border-radius: var(--radius); box-shadow: 0 6px 22px rgba(0, 0, 0, 0.18); pointer-events: none; font-size: 12.5px; }
 .hovercard[hidden] { display: none; }
 .hc-name { font: 400 17px/1.15 var(--head); color: var(--ink); padding-left: 7px; border-left: 3px solid var(--g-f); }
 .hc-name.sx-m { border-left-color: var(--male); } .hc-name.sx-f { border-left-color: var(--female); }

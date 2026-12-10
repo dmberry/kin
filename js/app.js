@@ -13,7 +13,7 @@
   var rootAnc = K.ancestors(ROOT), CHECKS = K.checks(), HOUSES = K.households();
   var TABS = [['overview', 'Overview'], ['pedigree', 'Tree'], ['fan', 'Fan'], ['person', 'Person'], ['people', 'People'],
     ['relation', 'Relationship'], ['checks', 'Checks'], ['households', 'Households'], ['places', 'Places'],
-    ['surnames', 'Surnames'], ['sources', 'Sources'], ['research', 'Research']];
+    ['surnames', 'Surnames'], ['sources', 'Sources'], ['research', 'To look up']];
 
   // ---------- helpers ----------
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -54,10 +54,10 @@
 
   // ---------- boxes (pedigree and family strips) ----------
   function box(id, cls, style) {
-    var p = P[id], o = occ(id), meta = [life(id), o || town(p.bp)].filter(Boolean).join(' · ');
+    var p = P[id], o = occ(id), meta = [life(id), town(p.bp)].filter(Boolean).join(' · ');
     var thumb = avatar(id);
     return '<a class="pbox ' + sexClass(id) + ' ' + (K.standing(id) === 'trees' ? 'trees ' : '') + (cls || '') + '" style="' + (style || '') + '" href="' + href({ p: id }) + '" data-card="' + esc(id) + '">' +
-      thumb + '<span class="txt"><span class="nm">' + esc(p.name) + '</span><span class="dt' + (o ? ' oc' : '') + '">' + esc(meta) + '</span></span></a>';
+      thumb + (todos(id).length ? '<b class="todo-i" title="Something to look up">i</b>' : '') + '<span class="txt"><span class="nm">' + esc(p.name) + '</span>' + (o ? '<span class="oc">' + esc(o.toLowerCase()) + '</span>' : '') + '<span class="dt">' + esc(meta) + '</span></span></a>';
   }
   var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   function longDate(s) {
@@ -76,7 +76,7 @@
     row('Married', sp.map(function (x) { return esc(P[x].name); }).join(', '));
     row('Children', kids.length ? kids.length + ': ' + kids.map(function (x) { return esc(shortName(x, id)); }).join(', ') : '');
     return avatar(id, 'hc-photo') + '<div class="hc-name ' + sexClass(id) + '">' + esc(p.name) + '</div>' + (rel ? '<div class="hc-rel">' + esc(rel === 'you' ? 'you' : 'your ' + rel) + '</div>' : '') +
-      '<dl>' + rows + '</dl><div class="hc-foot">' + standingChip(id) + '<span class="dim">' + (p.facts || []).length + ' facts</span></div>';
+      '<dl>' + rows + '</dl>' + (todos(id).length ? '<div class="hc-todo"><b class="todo-i">i</b> To look up<ul>' + todos(id).slice(0, 3).map(function (x) { return '<li>' + esc(x.length > 230 ? x.slice(0, 228) + '…' : x) + '</li>'; }).join('') + '</ul>' + (todos(id).length > 3 ? '<span class="dim">and ' + (todos(id).length - 3) + ' more on the person page</span>' : '') + '</div>' : '') + '<div class="hc-foot">' + standingChip(id) + '<span class="dim">' + (p.facts || []).length + ' facts</span></div>';
   }
   // a person's picture, or a blank head and shoulders in the colour of their sex where there is none
   function avatar(id, cls) {
@@ -86,6 +86,9 @@
     return '<svg class="thumb stub ' + sexClass(id) + ' ' + (cls || '') + '" viewBox="0 0 32 32" aria-hidden="true"><circle class="bg" cx="16" cy="16" r="16"/>' +
       (f ? '<path class="hair" d="M8.6 20.5V12.6C8.6 8 11.8 5 16 5s7.4 3 7.4 7.6v7.9z"/>' : '') +
       '<circle cx="16" cy="12.4" r="5.4"/><path d="M4.5 32c0-7.6 5-12 11.500-12s11.5 4.400 11.5 12z"/></svg>';
+  }
+  function todos(id) {        // the bullets of a person's "Open questions"
+    return String(P[id].open || '').split('\n').filter(function (l) { return /^\s*- /.test(l); }).map(function (l) { return l.replace(/^\s*- /, '').trim(); });
   }
   function sexClass(id) { var x = (P[id].sex || '')[0]; return x === 'M' ? 'sx-m' : x === 'F' ? 'sx-f' : ''; }
   function shortName(id, beside) {      // given names only, where the surname is the same as the person's beside them
@@ -155,7 +158,7 @@
   // their own parents, so a line that stops takes one row and the chart is as tall as the lines
   // that are known. Column width is fitted to the window.
   V.pedigree = function () {
-    var start = chartStart(), gens = st.gens, BH = 44, SH = 21, STUB = 18, VG = 5, GAP = 14;
+    var start = chartStart(), gens = st.gens, BH = 54, SH = 21, STUB = 18, VG = 5, GAP = 14;
     var avail = Math.max(320, main.clientWidth - 40);
     var W = Math.max(92, Math.min(210, Math.floor((avail - (gens - 1) * GAP) / gens)));
     var nodes = [], deepest = 0;
@@ -167,6 +170,8 @@
       n.own = BH + VG + n.sibs.length * (SH + 3) + (n.sibs.length ? 4 : 0);
       if (g < gens - 1 && (f || m)) {
         n.up = [f ? measure(f, g + 1) : { stub: 'father not known', g: g + 1, h: STUB + VG }, m ? measure(m, g + 1) : { stub: 'mother not known', g: g + 1, h: STUB + VG }];
+        if (p.fg === 'H') n.up[0].maybe = true;          // a possible parent: drawn dashed
+        if (p.mg === 'H') n.up[1].maybe = true;
         n.upH = n.up[0].h + n.up[1].h;
       } else { n.more = !!(f || m); n.end = !(f || m); n.upH = 0; }
       n.h = Math.max(n.own, n.upH);
@@ -189,14 +194,14 @@
     nodes.forEach(function (n) {
       var x = n.g * (W + GAP);
       if (n.stub) { html += '<span class="pbox empty" style="left:' + x + 'px;top:' + (n.y - STUB / 2) + 'px;width:' + W + 'px;height:' + STUB + 'px">' + n.stub + '</span>'; return; }
-      html += box(n.id, (n.id === st.p ? 'focus ' : '') + (n.more ? 'more ' : '') + (n.end ? 'end' : ''), 'left:' + x + 'px;top:' + (n.y - BH / 2) + 'px;width:' + W + 'px;height:' + BH + 'px;');
+      html += box(n.id, (n.id === st.p ? 'focus ' : '') + (n.more ? 'more ' : '') + (n.end ? 'end ' : '') + (n.maybe ? 'maybe' : ''), 'left:' + x + 'px;top:' + (n.y - BH / 2) + 'px;width:' + W + 'px;height:' + BH + 'px;');
       n.sibs.forEach(function (sid, i) {
         var sy = n.y + BH / 2 + 4 + i * (SH + 3);
         html += '<a class="pbox sib ' + sexClass(sid) + '" style="left:' + (x + 8) + 'px;top:' + sy + 'px;width:' + (W - 8) + 'px;height:' + SH + 'px" href="' + href({ p: sid }) + '" data-card="' + esc(sid) + '">' +
           avatar(sid) + '<span class="nm">' + esc(shortName(sid, n.id)) + '</span><span class="dt">' + esc(yr(P[sid].b)) + '</span></a>';
       });
       if (n.sibs.length) paths += '<path class="sibline" d="M' + (x + 3) + ' ' + (n.y + BH / 2) + ' V' + (n.y + BH / 2 + 4 + (n.sibs.length - 1) * (SH + 3) + SH / 2) + '"/>';
-      (n.up || []).forEach(function (u) { paths += '<path d="M' + (x + W) + ' ' + n.y + ' H' + (x + W + GAP / 2) + ' V' + u.y + ' H' + (x + W + GAP) + '"/>'; });
+      (n.up || []).forEach(function (u) { paths += '<path' + (u.maybe ? ' class="maybe"' : '') + ' d="M' + (x + W) + ' ' + n.y + ' H' + (x + W + GAP / 2) + ' V' + u.y + ' H' + (x + W + GAP) + '"/>'; });
     });
     var kids = K.children(st.p), sibs = K.siblings(st.p), sp = K.spouses(st.p);
     function strip(label, list) { return list.length ? '<div class="strip"><span class="strip-l">' + label + '</span>' + list.map(function (id) { return '<a class="chip" href="' + href({ p: id }) + '">' + esc(P[id].name) + ' <span class="dim">' + esc(life(id)) + '</span></a>'; }).join('') + '</div>' : ''; }
@@ -214,7 +219,7 @@
       '<div class="ped-wrap"><div class="ped' + (W < 135 ? ' narrow' : '') + '" style="width:' + width + 'px;height:' + height + 'px"><svg width="' + width + '" height="' + height + '">' + paths + '</svg>' + html + '</div></div>' +
       '<div class="legend"><span><i style="background:var(--male-soft);border-left:3px solid var(--male)"></i>male</span><span><i style="background:var(--female-soft);border-left:3px solid var(--female)"></i>female</span>' +
       '<span><i style="border-bottom:3px solid var(--maple)"></i>cites only family trees</span>' +
-      '<span><i style="border-right:3px solid var(--ultra)"></i>line continues, click to follow</span><span><i style="border-right:3px dotted var(--verm)"></i>line stops here</span>' +
+      '<span><i style="border-right:3px solid var(--ultra)"></i>line continues, click to follow</span><span><i style="border-right:3px dotted var(--verm)"></i>line stops here</span><span><i style="border:1px dashed var(--grey)"></i>possible parent, not proved</span><span><b class="todo-i">i</b> something to look up</span>' +
       (st.sibs ? '<span><i style="opacity:0.6"></i>brother or sister</span>' : '') + '</div>';
   };
 
@@ -248,6 +253,7 @@
   V.person = function () {
     var id = st.p, p = P[id], rel = relTo(id), o = occ(id);
     function row(label, list) { return list.length ? '<dt>' + label + '</dt><dd>' + list.map(linkLife).join(', ') + '</dd>' : ''; }
+    function cands(list) { return (list || []).filter(function (x) { return P[x]; }); }
     var mine = CHECKS.filter(function (c) { return c.id === id || c.also.indexOf(id) >= 0; });
     var houses = HOUSES.filter(function (h) { return h.members.indexOf(id) >= 0; });
     var srcs = (p.src || []).filter(function (s) { return S[s]; });
@@ -256,7 +262,8 @@
       '<h2>' + grade(p.grade) + esc(p.name) + '</h2><span class="dim">' + esc(life(id)) + '</span>' +
       (rel ? '<span class="chip rel">' + esc(rel) + '</span>' : '') + standingChip(id) + (p.living ? '<span class="chip">living</span>' : '') + '</div>' +
       '<div class="tools"><a class="btn" href="' + href({ tab: 'pedigree' }) + '">Tree</a><a class="btn" href="' + href({ tab: 'fan' }) + '">Fan</a>' + (o ? '<span>' + esc(o) + '</span>' : '') + '<span class="dim">' + esc(id) + '</span></div>' +
-      '<dl class="kin">' + row('Father', p.f && P[p.f] ? [p.f] : []) + row('Mother', p.m && P[p.m] ? [p.m] : []) + row('Married', K.spouses(id)) + row('Children', K.children(id)) + row('Siblings', K.siblings(id)) + '</dl>' +
+      '<dl class="kin">' + row(p.fg === 'H' ? 'Father, possibly' : 'Father', p.f && P[p.f] ? [p.f] : []) + row('Or father', cands(p.fc)) +
+      row(p.mg === 'H' ? 'Mother, possibly' : 'Mother', p.m && P[p.m] ? [p.m] : []) + row('Or mother', cands(p.mc)) + row('Married', K.spouses(id)) + row('Children', K.children(id)) + row('Siblings', K.siblings(id)) + '</dl>' +
       (path && path.length > 2 ? '<h4>From ' + esc(P[ROOT].name.split(' ')[0]) + '</h4>' + pathHTML(path) : '') +
       (mine.length ? '<h4>Checks</h4>' + mine.map(function (c) { return '<p><span class="chip ' + c.level + '">' + esc(c.kind) + '</span> ' + esc(c.text) + '</p>'; }).join('') : '') +
       '<h3>Facts</h3>' + ((p.facts || []).length ? '<table><thead><tr><th>Fact</th><th>Value</th><th>Source</th><th>Where found</th></tr></thead><tbody>' +
@@ -264,7 +271,7 @@
       (houses.length ? '<h3>Households</h3><table><tbody>' + houses.map(houseRow).join('') + '</tbody></table>' : '') +
       (p.story ? '<h3>Story</h3>' + md(p.story) : '') +
       (p.findings ? '<h3>Findings</h3><div class="findings">' + md(p.findings) + '</div>' : '') +
-      (p.open ? '<h3>Open questions</h3>' + md(p.open) : '') +
+      (p.open ? '<h3 id="lookup"><b class="todo-i">i</b> To look up</h3><div class="findings">' + md(p.open) + '</div>' : '') +
       (srcs.length ? '<h3>Sources</h3><ul class="small">' + srcs.map(function (s) { return '<li>' + esc(s) + ' · ' + esc(S[s].title) + (K.isTree(s) ? ' <span class="chip trees">tree</span>' : '') + '</li>'; }).join('') + '</ul>' : '');
   };
   function pathHTML(path) { return '<div class="path">' + path.map(function (s, i) { return (i ? '<span class="step">→ ' + esc(s.step) + '</span>' : '') + '<a class="chip" href="' + href({ tab: 'person', p: s.id }) + '">' + esc(P[s.id].name) + '</a>'; }).join('') + '</div>'; }
@@ -347,7 +354,13 @@
   V.research = function () {
     var leads = (D.leads || []).slice().sort(function (a, b) { return pri(b) - pri(a); });
     function pri(l) { return (+l.p_success || 0) * (+l.value || 0) / Math.max(0.5, +l.cost || 1) * Math.pow(0.7, +l.attempts || 0); }
-    return '<h2>Research queue</h2><p class="lede">The leads kintrace will work, in its own order of chance × value ÷ cost.</p>' +
+    var wanted = [];
+    K.ids.forEach(function (id) { todos(id).forEach(function (t) { wanted.push({ id: id, text: t, gen: rootAnc.has(id) ? rootAnc.get(id).gen : 99 }); }); });
+    wanted.sort(function (x, y) { return x.gen - y.gen || P[x.id].name.localeCompare(P[y.id].name); });
+    var wantedHTML = '<h2><b class="todo-i">i</b> To look up</h2><p class="lede">What is wanted for each person, from their record. Direct ancestors first. A person with this mark in the tree has an entry here.</p>' +
+      (wanted.length ? '<table><thead><tr><th>Person</th><th>To ' + esc(P[ROOT].name.split(' ')[0]) + '</th><th>Wanted</th></tr></thead><tbody>' + wanted.map(function (w) {
+        return '<tr><td style="white-space:nowrap">' + linkLife(w.id) + '</td><td class="dim" style="white-space:nowrap">' + esc(relTo(w.id)) + '</td><td>' + esc(w.text) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="empty-note">Nothing listed.</p>');
+    return wantedHTML + '<h2 style="margin-top:26px">Research queue</h2><p class="lede">The leads kintrace will work, in its own order of chance × value ÷ cost.</p>' +
       (leads.length ? '<table><thead><tr><th>Lead</th><th>Status</th><th class="num">Priority</th><th>Person</th><th>Goal</th><th>Record sets</th></tr></thead><tbody>' + leads.map(function (l) {
         return '<tr><td>' + esc(l.id) + '</td><td>' + esc(l.status) + (l.after ? ' <span class="dim small">after ' + esc([].concat(l.after).join(', ')) + '</span>' : '') + '</td><td class="num">' + pri(l).toFixed(2) + '</td><td>' + link(l.person) + '</td><td>' + esc(l.goal) + '<br><span class="dim small">' + esc(l.notes || '') + '</span></td><td class="small">' + esc([].concat(l.record_sets || []).join('; ')) + '</td></tr>';
       }).join('') + '</tbody></table>' : '<p class="empty-note">The queue is empty.</p>');
