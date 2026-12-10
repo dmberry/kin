@@ -162,6 +162,11 @@ h2 .todo-i, h3 .todo-i { width: 17px; height: 17px; font-size: 12px; vertical-al
 .ped.narrow .pbox.sib .dt { display: none; }
 .pbox.sib:has(img.thumb) { opacity: 0.85; }
 .ped > svg path.sibline { stroke-dasharray: 2 2; }
+.fold { position: absolute; z-index: 2; width: 13px; height: 13px; padding: 0; border: 1px solid var(--faint); border-radius: 3px; background: var(--bg); color: var(--grey); font: 600 11px/1 var(--sans); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0.7; }
+.fold:hover { opacity: 1; color: var(--ink); border-color: var(--grey); }
+.fold.plus { width: 16px; height: 16px; border-radius: 50%; opacity: 1; color: var(--ultra); border-color: var(--ultra); font-size: 12px; }
+.ped > svg path.folded { stroke-dasharray: 3 3; stroke: var(--grey); }
+.fold-key { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; border: 1px solid var(--faint); border-radius: 3px; font: 600 11px/1 var(--sans); color: var(--grey); vertical-align: -1px; }
 .strip { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 5px; margin: 3px 0; }
 .strip-l { font: 600 11px var(--sans); color: var(--grey); min-width: 118px; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font: 500 11.5px var(--sans); color: var(--grey); margin-top: 8px; }

@@ -9,7 +9,7 @@
 
   function start(D) {
   var K = window.KinEngine(D), P = K.people, S = K.sources, ROOT = K.root && P[K.root] ? K.root : K.ids[0], START = D.start && P[D.start] ? D.start : ROOT;
-  var st = { tab: 'overview', p: START, side: 'all', gens: null, sibs: localStorage.getItem('kin.sibs') === '1', q: '', sort: 'name', dir: 1, direct: false, a: ROOT, b: '' };
+  var st = { tab: 'overview', p: START, side: 'all', gens: null, sibs: localStorage.getItem('kin.sibs') === '1', q: '', sort: 'name', dir: 1, direct: false, a: ROOT, b: '', folded: {} };
   var rootAnc = K.ancestors(ROOT), CHECKS = K.checks(), HOUSES = K.households();
   var TABS = [['overview', 'Overview'], ['pedigree', 'Tree'], ['fan', 'Fan'], ['person', 'Person'], ['people', 'People'],
     ['relation', 'Relationship'], ['checks', 'Checks'], ['households', 'Households'], ['places', 'Places'],
@@ -174,12 +174,15 @@
       if (g > deepest) deepest = g;
       n.sibs = st.sibs ? K.siblings(id) : [];
       n.own = BH + VG + n.sibs.length * (SH + 3) + (n.sibs.length ? 4 : 0);
-      if (g < gens - 1 && (f || m)) {
+      if (g < gens - 1 && (f || m) && !st.folded[id]) {
         n.up = [f ? measure(f, g + 1) : { stub: 'father not known', g: g + 1, h: STUB + VG }, m ? measure(m, g + 1) : { stub: 'mother not known', g: g + 1, h: STUB + VG }];
         if (p.fg === 'H') n.up[0].maybe = true;          // a possible parent: drawn dashed
         if (p.mg === 'H') n.up[1].maybe = true;
         n.upH = n.up[0].h + n.up[1].h;
-      } else { n.more = !!(f || m); n.end = !(f || m); n.upH = 0; }
+      } else {
+        n.folded = !!st.folded[id] && !!(f || m) && g < gens - 1;      // this person's ancestors are put away
+        n.more = !!(f || m) && !n.folded; n.end = !(f || m); n.upH = 0;
+      }
       n.h = Math.max(n.own, n.upH);
       return n;
     }
@@ -196,11 +199,18 @@
     }
     var rootNode = measure(start, 0);
     assign(rootNode, 0);
-    var cols = deepest + 1, width = cols * W + (cols - 1) * GAP, height = rootNode.h, html = '', paths = '';
+    var cols = deepest + 1, width = cols * W + (cols - 1) * GAP, height = rootNode.h, html = '', paths = '', right = 0;
     nodes.forEach(function (n) {
       var x = n.g * (W + GAP);
       if (n.stub) { html += '<span class="pbox empty" style="left:' + x + 'px;top:' + (n.y - STUB / 2) + 'px;width:' + W + 'px;height:' + STUB + 'px">' + n.stub + '</span>'; return; }
       html += box(n.id, (n.id === st.p ? 'focus ' : '') + (n.more ? 'more ' : '') + (n.end ? 'end ' : '') + (n.maybe ? 'maybe' : ''), 'left:' + x + 'px;top:' + (n.y - BH / 2) + 'px;width:' + W + 'px;height:' + BH + 'px;');
+      // bottom right of a box with ancestors showing: put them away. In their place, a dashed line and a plus.
+      if (n.up) html += '<button class="fold" data-fold="' + esc(n.id) + '" title="Hide the ancestors of ' + esc(P[n.id].name) + '" aria-label="Hide ancestors" style="left:' + (x + W - 15) + 'px;top:' + (n.y + BH / 2 - 15) + 'px">−</button>';
+      if (n.folded) {
+        paths += '<path class="folded" d="M' + (x + W) + ' ' + n.y + ' H' + (x + W + 30) + '"/>';
+        html += '<button class="fold plus" data-fold="' + esc(n.id) + '" title="Show the ancestors of ' + esc(P[n.id].name) + '" aria-label="Show ancestors" style="left:' + (x + W + 30) + 'px;top:' + (n.y - 8) + 'px">+</button>';
+        right = Math.max(right, x + W + 48);
+      }
       n.sibs.forEach(function (sid, i) {
         var sy = n.y + BH / 2 + 4 + i * (SH + 3);
         html += '<a class="pbox sib ' + sexClass(sid) + '" style="left:' + (x + 8) + 'px;top:' + sy + 'px;width:' + (W - 8) + 'px;height:' + SH + 'px" href="' + href({ p: sid }) + '" data-card="' + esc(sid) + '">' +
@@ -222,10 +232,10 @@
       tlink('fan', 'Fan chart of this person', href({ tab: 'fan' })) + tlink('card', 'Open this person', href({ tab: 'person' }));
     return (note ? '<p class="dim small">' + note.trim() + '</p>' : '') +
       strip('Children', kids) + (st.sibs ? '' : strip('Brothers and sisters', sibs)) + strip('Married', sp) +
-      '<div class="ped-wrap"><div class="ped' + (W < 135 ? ' narrow' : '') + '" style="width:' + width + 'px;height:' + height + 'px"><svg width="' + width + '" height="' + height + '">' + paths + '</svg>' + html + '</div></div>' +
+      '<div class="ped-wrap"><div class="ped' + (W < 135 ? ' narrow' : '') + '" style="width:' + Math.max(width, right) + 'px;height:' + height + 'px"><svg width="' + Math.max(width, right) + '" height="' + height + '">' + paths + '</svg>' + html + '</div></div>' +
       '<div class="legend"><span><i style="background:var(--male-soft);border-left:3px solid var(--male)"></i>male</span><span><i style="background:var(--female-soft);border-left:3px solid var(--female)"></i>female</span>' +
       '<span><i style="border-bottom:3px solid var(--maple)"></i>cites only family trees</span>' +
-      '<span><i style="border-right:3px solid var(--ultra)"></i>line continues, click to follow</span><span><i style="border-right:3px dotted var(--verm)"></i>line stops here</span><span><i style="border:1px dashed var(--grey)"></i>possible parent, not proved</span><span><b class="todo-i">i</b> something to look up</span>' +
+      '<span><i style="border-right:3px solid var(--ultra)"></i>line continues, click to follow</span><span><i style="border-right:3px dotted var(--verm)"></i>line stops here</span><span><i style="border:1px dashed var(--grey)"></i>possible parent, not proved</span><span><b class="fold-key">−</b> hide a branch, <b class="fold-key">+</b> bring it back</span><span><b class="todo-i">i</b> something to look up</span>' +
       (st.sibs ? '<span><i style="opacity:0.6"></i>brother or sister</span>' : '') + '</div>';
   };
 
@@ -410,8 +420,9 @@
   document.getElementById('find').addEventListener('change', function () { var id = fromLabel(this.value); if (id) { this.value = ''; go({ tab: 'person', p: id }); } });
 
   document.addEventListener('click', function (e) {
-    var t = e.target.closest ? e.target.closest('[data-q],[data-sort],[data-p],[data-side],[data-act]') : null;
+    var t = e.target.closest ? e.target.closest('[data-q],[data-sort],[data-p],[data-side],[data-act],[data-fold]') : null;
     if (!t) return;
+    if (t.dataset.fold) { st.folded[t.dataset.fold] = !st.folded[t.dataset.fold]; e.preventDefault(); return render(true); }
     if (t.dataset.side) return go({ side: t.dataset.side });
     if (t.dataset.act) {
       if (t.dataset.act === 'sibs') { st.sibs = !st.sibs; localStorage.setItem('kin.sibs', st.sibs ? '1' : '0'); }
