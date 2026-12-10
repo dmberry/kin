@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Kin bench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Familjen+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="css/kin.css?v=0.2.0">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="#tab=overview"><span class="brand-name">Kin bench</span><span class="brand-sub" id="project"></span></a>
+  <input id="find" class="find" list="people-list" placeholder="Find a person" autocomplete="off" spellcheck="false">
+  <datalist id="people-list"></datalist>
+  <button class="icon-btn" id="theme" title="Light or dark">◐</button>
+</header>
+<nav class="tabs" id="tabs"></nav>
+<div class="toolbar" id="toolbar"></div>
+<main id="view"></main>
+<script src="data/family.js" onerror="this.remove()"></script>
+<script src="js/engine.js?v=0.2.0"></script>
+<script src="js/app.js?v=0.2.0"></script>
+</body>
+</html>
