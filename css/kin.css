@@ -225,3 +225,19 @@ details .inner { padding: 4px 0 8px 18px; }
 a.pl { color: inherit; text-decoration: underline dotted var(--faint); text-underline-offset: 2px; }
 a.pl:hover { color: var(--ultra); text-decoration-style: solid; }
 a.pl::after { content: "\2197"; font: 500 9px var(--sans); color: var(--faint); margin-left: 1px; vertical-align: 3px; }
+
+/* a person marked as notable */
+.star { color: #b8860b; font: 400 12px/1 var(--sans); }
+:root[data-theme="dark"] .star { color: var(--maple); }
+.pbox > .star { position: absolute; right: 17px; top: 2px; font-size: 11px; }
+.pbox.sib > .star { top: 4px; }
+.chip.notable { background: var(--maple-soft); border-color: var(--maple); color: var(--ink); }
+.hc-notable { font: 600 11.5px var(--sans); color: var(--ink); margin: 3px 0 0 10px; }
+h3 .star { font-size: 15px; margin-right: 3px; }
+svg.star.cap { vertical-align: -2px; }
+svg.star.cap path { fill: currentColor; stroke: none; }
+svg.star.cap path.line { fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+.pbox > svg.star { position: absolute; right: 17px; top: 3px; width: 12px; height: 12px; }
+.pbox.sib > svg.star { top: 4px; }
+.pbox.m1 .nm { padding-right: 11px; }
+.pbox.m2 .nm { padding-right: 25px; }

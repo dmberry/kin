@@ -79,8 +79,9 @@
   function box(id, cls, style) {
     var p = P[id], o = occ(id), meta = [life(id), town(p.bp)].filter(Boolean).join(' · ');
     var thumb = avatar(id);
-    return '<a class="pbox ' + sexClass(id) + ' ' + (K.standing(id) === 'trees' ? 'trees ' : '') + (cls || '') + '" style="' + (style || '') + '" href="' + href({ p: id }) + '" data-card="' + esc(id) + '">' +
-      thumb + (todos(id).length ? '<b class="todo-i" title="Something to look up">i</b>' : '') + '<span class="txt"><span class="nm">' + esc(p.name) + '</span>' + (o ? '<span class="oc">' + esc(o.toLowerCase()) + '</span>' : child(id) ? '' : '<span class="oc unk">job: unknown</span>') + '<span class="dt">' + esc(meta) + '</span></span></a>';
+    var marks = (todos(id).length ? 1 : 0) + (p.notable ? 1 : 0);     // room at the top right for the marks
+    return '<a class="pbox ' + sexClass(id) + ' ' + (K.standing(id) === 'trees' ? 'trees ' : '') + (marks ? 'm' + marks + ' ' : '') + (cls || '') + '" style="' + (style || '') + '" href="' + href({ p: id }) + '" data-card="' + esc(id) + '">' +
+      thumb + (todos(id).length ? '<b class="todo-i" title="Something to look up">i</b>' : '') + (p.notable ? mark(p.notable, true) : '') + '<span class="txt"><span class="nm">' + esc(p.name) + '</span>' + (o ? '<span class="oc">' + esc(o.toLowerCase()) + '</span>' : child(id) ? '' : '<span class="oc unk">job: unknown</span>') + '<span class="dt">' + esc(meta) + '</span></span></a>';
   }
   var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   function longDate(s) {
@@ -99,7 +100,7 @@
     row('Married', sp.map(function (x) { return esc(P[x].name); }).join(', '));
     row('Children', kids.length ? kids.length + ': ' + kids.map(function (x) { return esc(shortName(x, id)); }).join(', ') : '');
     return avatar(id, 'hc-photo') + '<div class="hc-name ' + sexClass(id) + '">' + esc(p.name) + '</div>' + (rel ? '<div class="hc-rel">' + esc(relPhrase(id)) + '</div>' : '') +
-      '<dl>' + rows + '</dl>' + (todos(id).length ? '<div class="hc-todo"><b class="todo-i">i</b> To look up<ul>' + todos(id).slice(0, 3).map(function (x) { return '<li>' + esc(x.length > 230 ? x.slice(0, 228) + '…' : x) + '</li>'; }).join('') + '</ul>' + (todos(id).length > 3 ? '<span class="dim">and ' + (todos(id).length - 3) + ' more on the person page</span>' : '') + '</div>' : '') + '<div class="hc-foot">' + standingChip(id) + '<span class="dim">' + (p.facts || []).length + ' facts</span></div>';
+      (p.notable ? '<div class="hc-notable">' + mark(p.notable) + ' ' + esc(p.notable) + '</div>' : '') + '<dl>' + rows + '</dl>' + (todos(id).length ? '<div class="hc-todo"><b class="todo-i">i</b> To look up<ul>' + todos(id).slice(0, 3).map(function (x) { return '<li>' + esc(x.length > 230 ? x.slice(0, 228) + '…' : x) + '</li>'; }).join('') + '</ul>' + (todos(id).length > 3 ? '<span class="dim">and ' + (todos(id).length - 3) + ' more on the person page</span>' : '') + '</div>' : '') + '<div class="hc-foot">' + standingChip(id) + '<span class="dim">' + (p.facts || []).length + ' facts</span></div>';
   }
   // a person's picture, or a blank head and shoulders in the colour of their sex where there is none
   function avatar(id, cls) {
@@ -130,6 +131,15 @@
       var pl = i % 2 ? PLACE[part.toLowerCase()] : null;
       return pl ? '<a class="pl" href="' + esc(pl.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(pl.title) + ': opens in a new tab">' + esc(part) + '</a>' : esc(part);
     }).join('');
+  }
+  // the mark for a notable person: a mortarboard where the note is about learning, a star otherwise
+  function mark(note, withTitle) {
+    var t = withTitle ? ' title="' + esc(note) + '"' : '';
+    if (/universit|college|school|cambridge|oxford|degree|professor|scholar|graduate/i.test(note || '')) {
+      return '<svg class="star cap"' + (withTitle ? '' : ' aria-hidden="true"') + ' viewBox="0 0 16 16" width="13" height="13">' + (withTitle ? '<title>' + esc(note) + '</title>' : '') +
+        '<path d="M1 6l7-3.500 7 3.500-7 3.500z"/><path class="line" d="M4 7.800v3c0 1 1.800 1.900 4 1.900s4-.9 4-1.900v-3M15 6v4"/></svg>';
+    }
+    return '<b class="star"' + t + '>★</b>';
   }
   function sexClass(id) { var x = (P[id].sex || '')[0]; return x === 'M' ? 'sx-m' : x === 'F' ? 'sx-f' : ''; }
   function shortName(id, beside) {      // given names only, where the surname is the same as the person's beside them
@@ -186,6 +196,11 @@
       '<div class="cols"><div><h3>Ancestors found</h3>' + bars + '</div>' +
       '<div><h3>' + (st.side === 'mother' ? 'Mother to mother' : 'Father to father') + '</h3>' + lineHTML(st.side === 'mother' ? 'm' : 'f') +
       (st.side === 'all' ? '<h3>Mother to mother</h3>' + lineHTML('m') : '') + '</div></div>' +
+      (function () {
+        var marked = K.ids.filter(function (id) { return P[id].notable && inScope(id); }).sort(function (a, b) { return (K.year(a) || 0) - (K.year(b) || 0); });
+        return marked.length ? '<h3>Marked as notable</h3><table><tbody>' + marked.map(function (id) {
+          return '<tr><td style="white-space:nowrap">' + mark(P[id].notable) + ' ' + linkLife(id) + '</td><td class="dim" style="white-space:nowrap">' + esc(relPhrase(id) || 'related by marriage') + '</td><td>' + esc(P[id].notable) + '</td></tr>'; }).join('') + '</tbody></table>' : '';
+      })() +
       '<h3>Surnames among direct ancestors</h3><div class="chips">' + K.surnames(anc).slice(0, 40).map(function (s) { return '<a class="chip" href="' + href({ tab: 'people' }) + '" data-q="' + esc(s.name) + '">' + esc(s.name) + ' ' + s.ids.length + '</a>'; }).join('') + '</div>';
   };
   function tile(n, label) { return '<div class="tile"><b>' + n + '</b><span>' + label + '</span></div>'; }
@@ -313,7 +328,7 @@
     var path = id !== ROOT ? K.path(ROOT, id) : null;
     return '<div class="person-head">' + avatar(id, 'big') +
       '<h2>' + grade(p.grade) + esc(p.name) + '</h2><span class="dim">' + esc(life(id)) + '</span>' +
-      (rel ? '<span class="chip rel">' + esc(KNOWN ? rel : relPhrase(id)) + '</span>' : '') + standingChip(id) + (p.living ? '<span class="chip">living</span>' : '') + '</div>' +
+      (rel ? '<span class="chip rel">' + esc(KNOWN ? rel : relPhrase(id)) + '</span>' : '') + standingChip(id) + (p.living ? '<span class="chip">living</span>' : '') + (p.notable ? '<span class="chip notable">' + mark(p.notable) + ' ' + esc(p.notable) + '</span>' : '') + '</div>' +
       '<div class="tools">' + meButton(id) + '<a class="btn" href="' + href({ tab: 'pedigree' }) + '">Tree</a><a class="btn" href="' + href({ tab: 'fan' }) + '">Fan</a>' + (o ? '<span>' + esc(o) + '</span>' : '') + '<span class="dim">' + esc(id) + '</span></div>' +
       '<dl class="kin">' + row(p.fg === 'H' ? 'Father, possibly' : 'Father', p.f && P[p.f] ? [p.f] : []) + row('Or father', cands(p.fc)) +
       row(p.mg === 'H' ? 'Mother, possibly' : 'Mother', p.m && P[p.m] ? [p.m] : []) + row('Or mother', cands(p.mc)) + row('Married', K.spouses(id)) + row('Children', K.children(id)) + row('Siblings', K.siblings(id)) + '</dl>' +
