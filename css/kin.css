@@ -70,7 +70,7 @@ p { margin: 0 0 8px; }
 .tgroup .tbtn + .tbtn, .tgroup b + .tbtn { margin-left: -1px; }
 .tgroup > :first-child { border-radius: var(--radius) 0 0 var(--radius); }
 .tgroup > :last-child { border-radius: 0 var(--radius) var(--radius) 0; }
-.stepper b { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 26px; border: 1px solid var(--rule); margin-left: -1px; font: 600 12px var(--sans); color: var(--ink); }
+.stepper b { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; padding: 0 3px; height: 26px; border: 1px solid var(--rule); margin-left: -1px; font: 600 12px var(--sans); color: var(--ink); }
 @media (max-width: 760px) { .toolbar { padding: 6px 12px; } .tb-title h2 { font-size: 19px; } }
 main { overflow: auto; padding: 12px 20px 60px; }
 @media (max-width: 760px) { main { padding: 10px 12px 50px; } .find { width: 150px; } .brand-sub { display: none; } }
@@ -126,8 +126,9 @@ ol.line li { padding: 1px 0; }
 .pbox.maybe { border-style: dashed; border-color: var(--grey); border-left-style: solid; }
 .pbox.maybe .nm::after { content: " ?"; color: var(--verm); }
 .ped > svg path.maybe { stroke-dasharray: 5 4; }
-.todo-i { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 50%; background: var(--verm); color: #fff; font: italic 700 10px/1 Georgia, serif; vertical-align: 1px; }
-.pbox > .todo-i { position: absolute; right: 3px; top: 3px; width: 12px; height: 12px; font-size: 9px; }
+.todo-i { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; border-radius: 50%; border: 1px solid var(--faint); background: var(--bg); color: var(--grey); font: italic 600 9.5px/1 Georgia, serif; vertical-align: 1px; }
+.pbox > .todo-i { position: absolute; right: 3px; top: 3px; width: 11px; height: 11px; font-size: 8px; opacity: 0.75; }
+.pbox:hover > .todo-i { opacity: 1; border-color: var(--grey); }
 .pbox.sib > .todo-i { top: 4px; }
 .pbox.more > .todo-i, .pbox.end > .todo-i { right: 5px; }
 .hc-todo { margin: 2px 0 7px; padding-top: 6px; border-top: 1px solid var(--rule); font: 600 11.5px var(--sans); color: var(--grey); }

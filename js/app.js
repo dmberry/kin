@@ -9,7 +9,7 @@
 
   function start(D) {
   var K = window.KinEngine(D), P = K.people, S = K.sources, ROOT = K.root && P[K.root] ? K.root : K.ids[0], START = D.start && P[D.start] ? D.start : ROOT;
-  var st = { tab: 'overview', p: START, side: 'all', gens: 5, sibs: localStorage.getItem('kin.sibs') === '1', q: '', sort: 'name', dir: 1, direct: false, a: ROOT, b: '' };
+  var st = { tab: 'overview', p: START, side: 'all', gens: null, sibs: localStorage.getItem('kin.sibs') === '1', q: '', sort: 'name', dir: 1, direct: false, a: ROOT, b: '' };
   var rootAnc = K.ancestors(ROOT), CHECKS = K.checks(), HOUSES = K.households();
   var TABS = [['overview', 'Overview'], ['pedigree', 'Tree'], ['fan', 'Fan'], ['person', 'Person'], ['people', 'People'],
     ['relation', 'Relationship'], ['checks', 'Checks'], ['households', 'Households'], ['places', 'Places'],
@@ -162,7 +162,9 @@
   // their own parents, so a line that stops takes one row and the chart is as tall as the lines
   // that are known. Column width is fitted to the window.
   V.pedigree = function () {
-    var start = chartStart(), gens = st.gens, BH = 54, SH = 21, STUB = 18, VG = 5, GAP = 14;
+    var start = chartStart(), depth = 1;
+    K.ancestors(start).forEach(function (e) { if (e.gen + 1 > depth) depth = e.gen + 1; });   // how far back this person's lines go
+    var gens = st.gens == null ? depth : Math.max(1, Math.min(st.gens, depth)), BH = 54, SH = 21, STUB = 18, VG = 5, GAP = 14;
     var avail = Math.max(320, main.clientWidth - 40);
     var W = Math.max(92, Math.min(210, Math.floor((avail - (gens - 1) * GAP) / gens)));
     var nodes = [], deepest = 0;
@@ -214,7 +216,7 @@
     tb.title = personTitle(st.p);
     tb.items = '<span class="tgroup">' + tlink('left', y ? 'A generation younger: ' + P[y].name + ' (←)' : 'No one younger in the tree', y && href({ p: y })) +
       tlink('right', o ? 'A generation older: ' + P[o].name + ' (→)' : 'No parents in the tree', o && href({ p: o })) + '</span>' +
-      '<span class="tgroup stepper" title="Generations shown">' + tbtn('minus', 'Fewer generations', 'data-act="gens-"' + (gens <= 2 ? ' disabled' : '')) + '<b>' + gens + '</b>' + tbtn('plus', 'More generations', 'data-act="gens+"' + (gens >= 9 ? ' disabled' : '')) + '</span>' +
+      '<span class="tgroup stepper" title="Generations shown, of ' + depth + ' in the tree">' + tbtn('minus', 'Fewer generations', 'data-act="gens-" data-n="' + gens + '"' + (gens <= 1 ? ' disabled' : '')) + '<b>' + (gens >= depth ? 'all' : gens) + '</b>' + tbtn('plus', 'More generations', 'data-act="gens+" data-n="' + gens + '" data-max="' + depth + '"' + (gens >= depth ? ' disabled' : '')) + '</span>' +
       tbtn('sibs', st.sibs ? 'Hide brothers and sisters' : 'Show brothers and sisters', 'data-act="sibs"', st.sibs) +
       tlink('home', 'Back to ' + P[START].name, st.p !== START && href({ p: START })) +
       tlink('fan', 'Fan chart of this person', href({ tab: 'fan' })) + tlink('card', 'Open this person', href({ tab: 'person' }));
@@ -413,7 +415,8 @@
     if (t.dataset.side) return go({ side: t.dataset.side });
     if (t.dataset.act) {
       if (t.dataset.act === 'sibs') { st.sibs = !st.sibs; localStorage.setItem('kin.sibs', st.sibs ? '1' : '0'); }
-      else st.gens = Math.max(2, Math.min(9, st.gens + (t.dataset.act === 'gens+' ? 1 : -1)));
+      else if (t.dataset.act === 'gens-') st.gens = Math.max(1, +t.dataset.n - 1);
+      else st.gens = +t.dataset.n + 1 >= +t.dataset.max ? null : +t.dataset.n + 1;
       return render(true);
     }
     if (t.dataset.q != null) { st.q = t.dataset.q; st.direct = false; }
