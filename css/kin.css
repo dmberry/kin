@@ -267,3 +267,7 @@ svg.star.cap path.line { fill: none; stroke: currentColor; stroke-width: 1.2; st
 /* recordings on a person's page */
 .rec { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 6px 0 10px; font-size: 13px; }
 .rec audio { height: 34px; max-width: 100%; }
+
+/* a card held open by a click on the look-up mark */
+.hovercard.pinned { pointer-events: auto; border-color: var(--ink); max-height: calc(100vh - 16px); overflow: auto; }
+.pbox > .todo-i { cursor: pointer; }

@@ -574,14 +574,19 @@
     var to = e.key === 'ArrowLeft' ? younger(st.p) : e.key === 'ArrowRight' ? older(st.p) : null;
     if (to) { e.preventDefault(); go({ p: to }); }
   });
-  var card = document.createElement('div'), cardFor = null;
+  var card = document.createElement('div'), cardFor = null, pinned = false;
   card.className = 'hovercard'; card.hidden = true;
   document.body.appendChild(card);
-  function hideCard() { card.hidden = true; cardFor = null; }
+  function hideCard() { if (pinned) return; card.hidden = true; cardFor = null; }
+  function unpin() { pinned = false; card.classList.remove('pinned'); hideCard(); }
   main.addEventListener('mouseover', function (e) {
+    if (pinned) return;
     var t = e.target.closest ? e.target.closest('[data-card]') : null;
     if (!t) return hideCard();
     if (t === cardFor) return;
+    showCard(t);
+  });
+  function showCard(t) {
     cardFor = t;
     card.innerHTML = cardHTML(t.dataset.card);
     card.hidden = false;
@@ -591,7 +596,20 @@
     if (x < 8) { x = Math.max(8, Math.min(r.left, innerWidth - w - 8)); y = r.bottom + 6; }   // nor the left: underneath
     if (y + h > innerHeight - 8) y = Math.max(8, innerHeight - h - 8);
     card.style.left = x + 'px'; card.style.top = y + 'px';
-  });
+  }
+  // A click on the look-up mark holds that person's card open; a click anywhere outside the card lets it go.
+  document.addEventListener('click', function (e) {
+    var i = e.target.closest ? e.target.closest('.todo-i') : null, t = i && i.closest('[data-card]');
+    if (t) {
+      e.preventDefault(); e.stopPropagation();
+      if (pinned && cardFor === t) return unpin();
+      pinned = true; card.classList.add('pinned'); showCard(t);
+      return;
+    }
+    if (pinned && card.contains(e.target)) return;
+    if (pinned) unpin();
+  }, true);
+  document.addEventListener('keydown', function (e) { if (pinned && e.key === 'Escape') unpin(); });
   main.addEventListener('mouseleave', hideCard);
   main.addEventListener('scroll', hideCard);
   document.addEventListener('click', hideCard);
