@@ -19,7 +19,7 @@
   var st = { tab: 'overview', p: START, side: 'all', gens: null, sibs: localStorage.getItem('kin.sibs') === '1', q: '', sort: 'name', dir: 1, direct: false, a: ROOT, b: '', folded: {} };
   var rootAnc = K.ancestors(ROOT), CHECKS = K.checks(), HOUSES = K.households();
   var TABS = [['overview', 'Overview'], ['pedigree', 'Tree'], ['fan', 'Fan'], ['person', 'Person'], ['people', 'People'],
-    ['relation', 'Relationship'], ['checks', 'Checks'], ['households', 'Households'], ['places', 'Places'],
+    ['relation', 'Relationship'], ['checks', 'Checks'], ['households', 'Households'], ['places', 'Places'], ['burials', 'Burials'],
     ['surnames', 'Surnames'], ['sources', 'Sources'], ['research', 'To look up']];
 
   // ---------- helpers ----------
@@ -679,6 +679,50 @@
           return '<p><b>' + esc(pl.name) + '</b> <span class="dim">' + pl.ids.length + '</span><br><span class="small">' + pl.ids.sort(function (a, b) { return (K.year(a) || 0) - (K.year(b) || 0); }).map(linkLife).join(', ') + '</span></p>';
         }).join('') + '</div></details>';
       }).join('');
+  };
+
+  // Burials and cremations, gathered by burial ground so that a family lying together shows as a cluster.
+  // A fact reads "date, ground; grave or plot": the part after a semicolon is the grave, shown beside the person.
+  function burialOf(f) {
+    var v = f[1] || '', m = /^((?:about |abt\.? |c\.? ?)?(?:\d{1,2} )?(?:[A-Z][a-z]{2,8}\.? )?\d{4})\s*,?\s*/.exec(v);
+    var rest = (m ? v.slice(m[0].length) : v).trim(), cut = rest.indexOf(';');
+    var ground = (cut >= 0 ? rest.slice(0, cut) : rest).trim().replace(/Cemetry/g, 'Cemetery').replace(/Crematurium|crematurium/g, 'Crematorium').replace(/Militry Cemetary/g, 'Military Cemetery');
+    return { date: m ? m[1] : '', ground: ground, grave: cut >= 0 ? rest.slice(cut + 1).trim() : '', kind: f[0], grade: f[2] };
+  }
+  // two spellings or word orders of one burial ground fall together: the words, less the county and filler, in alphabetical order
+  function groundKey(g) {
+    var skip = { england: 1, warwickshire: 1, worcestershire: 1, staffordshire: 1, church: 1, parish: 1, the: 1, and: 1, of: 1 };
+    return g.toLowerCase().replace(/\bsaint\b|\bst\.?(?=\s)/g, 'st').replace(/bartholemew/g, 'bartholomew').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/)
+      .filter(function (w, i, all) { return w && !skip[w] && all.indexOf(w) === i; }).sort().join(' ');
+  }
+  V.burials = function () {
+    var list = K.ids.filter(inScope), groups = {}, order = [], without = [];
+    list.forEach(function (id) {
+      var got = false;
+      (P[id].facts || []).forEach(function (f) {
+        if (!/^(Buried|Cremated|Burial|Grave)$/.test(f[0])) return;
+        var b = burialOf(f), k = groundKey(b.ground) || '~';
+        b.id = id; got = true;
+        if (!groups[k]) { groups[k] = { name: b.ground || 'Burial ground not recorded', rows: [] }; order.push(k); }
+        if (b.ground.length > groups[k].name.length && k !== '~') groups[k].name = b.ground;
+        groups[k].rows.push(b);
+      });
+      if (!got && rootAnc.has(id) && !P[id].living && id !== ROOT) without.push(id);
+    });
+    order.sort(function (a, b) { return (a === '~') - (b === '~') || groups[b].rows.length - groups[a].rows.length || groups[a].name.localeCompare(groups[b].name); });
+    var total = order.reduce(function (n, k) { return n + groups[k].rows.length; }, 0);
+    without.sort(function (a, b) { return rootAnc.get(a).gen - rootAnc.get(b).gen || P[a].name.localeCompare(P[b].name); });
+    return '<h2>Burials</h2><p class="lede">Where people are buried or were cremated, gathered by burial ground. ' + sideWord() + '. ' + total + ' recorded.</p>' +
+      (order.length ? order.map(function (k) {
+        var g = groups[k], names = {};
+        g.rows.forEach(function (r) { var s = P[r.id].name.split(/\s+/).pop(); names[s] = (names[s] || 0) + 1; });
+        var fam = Object.keys(names).sort(function (a, b) { return names[b] - names[a] || a.localeCompare(b); }).map(function (s) { return esc(s) + (names[s] > 1 ? ' ' + names[s] : ''); }).join(', ');
+        g.rows.sort(function (a, b) { return (+(/\d{4}/.exec(a.date) || [9999])[0]) - (+(/\d{4}/.exec(b.date) || [9999])[0]); });
+        return '<details' + (g.rows.length > 1 && k !== '~' ? ' open' : '') + '><summary>' + placed(g.name) + '<span class="count">' + g.rows.length + '</span> <span class="dim small">' + fam + '</span></summary><div class="inner"><table><tbody>' +
+          g.rows.map(function (r) { return '<tr><td class="num yr" style="white-space:nowrap">' + esc(r.date) + '</td><td>' + grade(r.grade) + linkLife(r.id) + (rootAnc.has(r.id) ? ' <span class="chip rel">' + esc(relTo(r.id)) + '</span>' : '') + '</td><td class="small">' + (r.kind === 'Cremated' ? 'cremated' : '') + (r.grave ? (r.kind === 'Cremated' ? '; ' : '') + esc(r.grave) : '') + '</td></tr>'; }).join('') +
+          '</tbody></table></div></details>';
+      }).join('') : '<p class="empty-note">None recorded.</p>') +
+      (without.length ? '<h3>Direct ancestors with no burial recorded</h3><p class="small">' + without.map(function (id) { return linkLife(id) + ' <span class="dim">' + esc(relTo(id)) + '</span>'; }).join('; ') + '</p>' : '');
   };
 
   V.surnames = function () {
