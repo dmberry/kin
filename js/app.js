@@ -431,7 +431,7 @@
   function soundUrl(s) {
     if (soundUrls[s]) return Promise.resolve(soundUrls[s]);
     if (!/\.enc$/.test(S[s].audio)) {        // unlocked, on this computer: taken whole, because a plain local server gives no byte ranges and the bar could not move
-      return fetch(S[s].audio).then(function (r) { if (!r.ok) throw new Error('missing'); return r.blob(); }).then(function (bl) { return (soundUrls[s] = URL.createObjectURL(bl)); });
+      return fetch(S[s].audio).then(function (r) { if (!r.ok) throw new Error('missing'); return r.blob(); }).then(function (bl) { return (soundUrls[s] = URL.createObjectURL(new Blob([bl], { type: /\.m4a$/i.test(S[s].audio) ? 'audio/mp4' : 'audio/mpeg' }))); });
     }
     var pass = null;
     try { pass = sessionStorage.getItem('kin.pass'); } catch (err) { /* none kept */ }
