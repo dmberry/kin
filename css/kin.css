@@ -182,8 +182,24 @@ h2 .todo-i, h3 .todo-i { width: 17px; height: 17px; font-size: 12px; vertical-al
 .fan text.c { font: 400 15px var(--head); }
 
 /* person */
-.person-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
-.person-head h2 { font-size: 28px; }
+.person-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.person-head h2 { font-size: 28px; line-height: 1.1; }
+.ph-main { flex: 1 1 260px; min-width: 0; }
+.ph-life { font: 400 15px var(--sans); color: var(--grey); white-space: nowrap; }
+.ph-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+.ph-tools { display: flex; flex-wrap: wrap; gap: 6px; font: 500 12.5px var(--sans); }
+.pp-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0 36px; margin: 12px 0 4px; padding: 8px 0 6px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.pp-top .kin { grid-template-columns: 76px 1fr; margin: 0; align-content: start; }
+.story { max-width: 74ch; font-size: 15px; line-height: 1.5; }
+.story p { margin: 0 0 9px; }
+table.life td { vertical-align: top; }
+table.life td.yr { color: var(--grey); font: 600 12px/1.6 var(--sans); width: 44px; }
+details.more { margin-top: 3px; }
+details.more > summary, .pp-foot > details > summary { cursor: pointer; font: 600 11.5px var(--sans); color: var(--grey); }
+details.more > div { margin: 3px 0 0 2px; }
+.pp-foot { margin-top: 26px; padding-top: 8px; border-top: 1px solid var(--rule); }
+.pp-foot > details { margin: 6px 0; }
+.pp-foot > details > summary { font-size: 12.5px; }
 .kin { display: grid; grid-template-columns: 110px 1fr; gap: 3px 10px; margin: 10px 0; font-size: 13.5px; }
 .kin dt { font: 600 11.5px/1.9 var(--sans); color: var(--grey); }
 .kin dd { margin: 0; }
@@ -271,3 +287,23 @@ svg.star.cap path.line { fill: none; stroke: currentColor; stroke-width: 1.2; st
 /* a card held open by a click on the look-up mark */
 .hovercard.pinned { pointer-events: auto; border-color: var(--ink); max-height: calc(100vh - 16px); overflow: auto; }
 .pbox > .todo-i { cursor: pointer; }
+
+/* a recording in a person's card: a hint while hovering, the player once the card is held open */
+.hc-rec { margin: 2px 0 7px; padding-top: 6px; border-top: 1px solid var(--rule); }
+.hc-rec audio { width: 100%; height: 30px; display: none; }
+.hc-rec .btn { display: none; }
+.hc-rec-hint { font: 500 10.5px var(--sans); color: var(--grey); }
+.hovercard.pinned .hc-rec audio { display: block; }
+.hovercard.pinned .hc-rec .btn { display: inline-block; }
+.hovercard.pinned .hc-rec-hint { display: none; }
+
+/* a relative's name inside running text */
+a.nm-link { color: inherit; text-decoration: underline; text-decoration-color: var(--ultra); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+a.nm-link:hover { color: var(--ultra); }
+.hovercard a { color: inherit; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 2px; }
+.hovercard.pinned a { text-decoration-color: var(--ultra); }
+
+/* the summary and family block at the top of a person's page: small type, it is a reference panel */
+.pp-top .kin { font-size: 12px; line-height: 1.45; gap: 2px 10px; }
+.pp-top .kin dt { font-size: 10.5px; line-height: 1.65; }
+.pp-top .kin dd .small { font-size: 10.5px; }

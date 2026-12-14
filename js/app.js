@@ -34,6 +34,58 @@
   }
   function href(o) { var s = Object.assign({ tab: st.tab, p: st.p, side: st.side }, o), q = 'tab=' + s.tab + '&p=' + encodeURIComponent(s.p); return '#' + q + (s.side !== 'all' ? '&side=' + s.side : ''); }
   function link(id, text) { return P[id] ? '<a href="' + href({ tab: 'person', p: id }) + '">' + esc(text || P[id].name) + '</a>' : esc(text || id); }
+  // Names in running text become links to the person's page. A name is read in the setting of the person
+  // whose record the text belongs to: their relatives out to three steps, the nearest first, so that
+  // "John Berry" on Albert's page is his own grandfather and not another of the name.
+  var nameCache = {};
+  function nameKeys(pid) {
+    var p = P[pid], parts = p.name.split(/\s+/), keys = [p.name];
+    if (parts.length > 2) { keys.push(parts[0] + ' ' + parts[parts.length - 1]); keys.push(parts.slice(0, -1).join(' ')); }
+    if (p.sex === 'F') K.spouses(pid).forEach(function (h) { var hs = P[h].name.split(/\s+/).pop(); keys.push(parts[0] + ' ' + hs); if (parts.length > 2) keys.push(parts.slice(0, -1).join(' ') + ' ' + hs); });
+    return keys.filter(function (k) { return k.indexOf(' ') > 0 && k.length > 6; });
+  }
+  function nameIndex(id) {
+    if (nameCache[id]) return nameCache[id];
+    var seen = {}, order = [], level = [id], map = {}, near = [];
+    seen[id] = 1;
+    for (var d = 0; d < 3; d++) {
+      var next = [];
+      level.forEach(function (x) { K.parents(x).concat(K.spouses(x), K.children(x)).forEach(function (y) { if (y && P[y] && !seen[y]) { seen[y] = 1; order.push(y); next.push(y); } }); });
+      level = next;
+      if (d === 1) near = order.slice();
+    }
+    order.forEach(function (pid) { nameKeys(pid).forEach(function (k) { if (!map[k]) map[k] = pid; }); });
+    var firsts = {};                                               // a first name alone, where only one close relative has it
+    near.forEach(function (pid) { var f = first(pid); (firsts[f] = firsts[f] || []).push(pid); });
+    Object.keys(firsts).forEach(function (f) { if (firsts[f].length === 1 && f.length > 3 && f !== first(id) && !map[f]) map[f] = firsts[f][0]; });
+    nameKeys(id).forEach(function (k) { delete map[k]; });          // not the person themself
+    var keys = Object.keys(map).sort(function (a, b) { return b.length - a.length; });
+    var re = keys.length ? new RegExp('(^|[^A-Za-z])(' + keys.map(function (k) { return esc(k).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')(?![A-Za-z])', 'g') : null;
+    return (nameCache[id] = { map: map, re: re });
+  }
+  function linkNames(html, id) {
+    var ix = id && P[id] ? nameIndex(id) : null, inA = 0;
+    if (!ix || !ix.re || !html) return html || '';
+    return html.split(/(<[^>]+>)/).map(function (seg) {
+      if (seg.charAt(0) === '<') { if (/^<a[\s>]/i.test(seg)) inA++; else if (/^<\/a>/i.test(seg)) inA = Math.max(0, inA - 1); return seg; }
+      if (inA) return seg;
+      return seg.replace(ix.re, function (m, pre, name) { var pid = ix.map[name.replace(/&#39;/g, "'").replace(/&amp;/g, '&')] || ix.map[name]; return pid ? pre + '<a class="nm-link" href="' + href({ tab: 'person', p: pid }) + '">' + name + '</a>' : m; });
+    }).join('');
+  }
+  // Religion: what the record states, else what a baptism shows. A baptism in a parish church is given as
+  // Church of England; a chapel or a Catholic church by its own name. Nothing is guessed for the living.
+  var FAITHS = [[/\bR\.?C\.?\b|Roman Catholic|Catholic/i, 'Roman Catholic'], [/Wesleyan|Methodist/i, 'Methodist'], [/Baptist (chapel|church|meeting)/i, 'Baptist'],
+    [/Congregational|Independent (chapel|church|meeting)/i, 'Congregational'], [/Quaker|Society of Friends|Friends'? Meeting/i, 'Quaker'], [/Presbyterian/i, 'Presbyterian'], [/Unitarian/i, 'Unitarian'], [/Salvation Army/i, 'Salvation Army'], [/Synagogue|Jewish/i, 'Jewish']];
+  function faith(id) {
+    var p = P[id];
+    if (p.rel) return { text: String(p.rel), how: '' };
+    if (p.living) return null;
+    var bap = (p.facts || []).filter(function (f) { return /^(Baptised|Christened|Confirmed)$/.test(f[0]); });
+    for (var i = 0; i < bap.length; i++) for (var j = 0; j < FAITHS.length; j++) if (FAITHS[j][0].test(bap[i][1])) return { text: FAITHS[j][1], how: 'baptised' };
+    if (bap.length) return { text: 'Church of England', how: 'baptised' };
+    return p.living ? null : { text: 'not known', how: '', none: true };
+  }
+  function faithHTML(id) { var f = faith(id); return !f ? '' : f.none ? '<span class="dim">not known</span>' : esc(f.text) + (f.how ? ' <span class="dim small">' + f.how + '</span>' : ''); }
   function linkLife(id) { var l = life(id); return link(id) + (l ? ' <span class="dim small">' + l + '</span>' : ''); }
   function scope() { return K.side(ROOT, st.side); }
   function inScope(id) { var s = scope(); return !s || s.has(id); }
@@ -97,10 +149,12 @@
     row('Born', esc([longDate(p.b), p.bp].filter(Boolean).join(', ')));
     row('Died', esc([longDate(p.d), p.dp].filter(Boolean).join(', ')) || (p.living ? 'living' : ''));
     row('Work', esc(o) || (child(id) ? '' : '<span class="dim">unknown</span>'));
-    row('Married', sp.map(function (x) { return esc(P[x].name); }).join(', '));
-    row('Children', kids.length ? kids.length + ': ' + kids.map(function (x) { return esc(shortName(x, id)); }).join(', ') : '');
+    row('Religion', faithHTML(id));
+    row('Married', sp.map(function (x) { return link(x); }).join(', '));
+    row('Children', kids.length ? kids.length + ': ' + kids.map(function (x) { return link(x, shortName(x, id)); }).join(', ') : '');
     return avatar(id, 'hc-photo') + '<div class="hc-name ' + sexClass(id) + '">' + esc(p.name) + '</div>' + (rel ? '<div class="hc-rel">' + esc(relPhrase(id)) + '</div>' : '') +
-      (p.notable ? '<div class="hc-notable">' + mark(p.notable) + ' ' + esc(p.notable) + '</div>' : '') + '<dl>' + rows + '</dl>' + (todos(id).length ? '<div class="hc-todo"><b class="todo-i">i</b> To look up<ul>' + todos(id).slice(0, 3).map(function (x) { return '<li>' + esc(x.length > 230 ? x.slice(0, 228) + '…' : x) + '</li>'; }).join('') + '</ul>' + (todos(id).length > 3 ? '<span class="dim">and ' + (todos(id).length - 3) + ' more on the person page</span>' : '') + '</div>' : '') + '<div class="hc-foot">' + standingChip(id) + '<span class="dim">' + (p.facts || []).length + ' facts</span></div>';
+      (p.notable ? '<div class="hc-notable">' + mark(p.notable) + ' ' + esc(p.notable) + '</div>' : '') + '<dl>' + rows + '</dl>' + (p.src || []).filter(function (s) { return S[s] && S[s].audio && S[s].who === id; }).map(function (s) {
+        return '<div class="hc-rec"><span class="hc-rec-hint">A recording of ' + esc(first(id)) + ' is held. Click the <b class="todo-i">i</b> to listen.</span>' + player(s) + '</div>'; }).join('') + (todos(id).length ? '<div class="hc-todo"><b class="todo-i">i</b> To look up<ul>' + todos(id).slice(0, 3).map(function (x) { return '<li>' + linkNames(esc(x.length > 230 ? x.slice(0, 228) + '…' : x), id) + '</li>'; }).join('') + '</ul>' + (todos(id).length > 3 ? '<span class="dim">and ' + (todos(id).length - 3) + ' more on the person page</span>' : '') + '</div>' : '') + '<div class="hc-foot">' + standingChip(id) + '<span class="dim">' + (p.facts || []).length + ' facts</span></div>';
   }
   // a person's picture, or a blank head and shoulders in the colour of their sex where there is none
   function avatar(id, cls) {
@@ -335,13 +389,17 @@
   };
 
   // The documents held for a list of sources: a row of thumbnails, each opening the full image over the page.
+  // The control for a recording: a player, or on the shared page a button that fetches and opens it first.
+  function player(s) {
+    return /\.enc$/.test(S[s].audio)
+      ? '<button class="btn" data-audio="' + esc(s) + '">Listen' + (S[s].audioMB ? ' (' + S[s].audioMB + ' MB)' : '') + '</button>'
+      : '<audio controls preload="none" src="' + esc(S[s].audio) + '"></audio>';
+  }
   function docsHTML(srcs) {
     var have = srcs.filter(function (s) { return S[s].img; });
     var heard = srcs.filter(function (s) { return S[s].audio; });
     var sound = heard.length ? '<h3>Recordings</h3>' + heard.map(function (s) {
-      return '<div class="rec"><div>' + esc(S[s].title) + '</div>' + (/\.enc$/.test(S[s].audio)
-        ? '<button class="btn" data-audio="' + esc(s) + '">Listen' + (S[s].audioMB ? ' (' + S[s].audioMB + ' MB)' : '') + '</button>'
-        : '<audio controls preload="none" src="' + esc(S[s].audio) + '"></audio>') + '</div>';
+      return '<div class="rec"><div>' + esc(S[s].title) + '</div>' + player(s) + '</div>';
     }).join('') : '';
     return sound + (have.length ? '<h3>Documents</h3><div class="docs">' + have.map(function (s) {
       return '<a class="doc" href="#" data-doc="' + esc(s) + '" title="' + esc(S[s].title) + '"><img src="' + esc(S[s].img) + '" alt="" loading="lazy"><span>' + esc(S[s].title) + '</span></a>';
@@ -377,30 +435,65 @@
   });
   document.addEventListener('keydown', function (e) { var v = document.querySelector('.docview'); if (v && e.key === 'Escape') v.remove(); });
 
+  // The person page, most wanted first: who they were and when, their family, the story, what is held,
+  // then the life in date order, what is still to find, and the working notes folded away at the foot.
+  var FACT_ORDER = { Born: 0, Baptised: 1, Died: 8, Buried: 9 }, GRADE_RANK = { D: 0, P: 1, F: 2, H: 3 };
+  function factYear(f) { var m = /\b(1[5-9]\d\d|20[0-2]\d)\b/.exec(f[1] || ''); return m ? +m[1] : null; }
+  function factSources(f) { return f[3].map(function (s) { return S[s] ? '<span title="' + esc(s) + '">' + esc(S[s].title) + '</span>' : esc(s); }).join('; '); }
+  function lifeHTML(facts) {
+    var dated = [], other = [];
+    facts.forEach(function (f, i) { var y = factYear(f); (y ? dated : other).push({ f: f, y: y, i: i }); });
+    function rank(x) { return GRADE_RANK[x.f[2]] == null ? 2 : GRADE_RANK[x.f[2]]; }
+    function exact(x) { return /^\d/.test(x.f[1]) ? 0 : 1; }      // a day or year before a quarter of registration
+    dated.sort(function (x, z) { return x.y - z.y || (FACT_ORDER[x.f[0]] == null ? 5 : FACT_ORDER[x.f[0]]) - (FACT_ORDER[z.f[0]] == null ? 5 : FACT_ORDER[z.f[0]]) || x.f[0].localeCompare(z.f[0]) || rank(x) - rank(z) || exact(x) - exact(z) || x.i - z.i; });
+    other.sort(function (x, z) { return x.f[0].localeCompare(z.f[0]) || rank(x) - rank(z) || x.i - z.i; });
+    function rows(list, withYear) {
+      var out = '', k = 0;
+      while (k < list.length) {            // entries for the same event in the same year: the best-evidenced one, the rest folded under it
+        var head = list[k], same = [];
+        for (k++; k < list.length && list[k].f[0] === head.f[0] && list[k].y === head.y; k++) same.push(list[k]);
+        var f = head.f;
+        out += '<tr>' + (withYear ? '<td class="num yr">' + head.y + '</td>' : '') + '<td style="white-space:nowrap">' + grade(f[2]) + esc(f[0]) + '</td><td>' + placed(f[1]) +
+          (f[4] ? '<div class="dim small">' + esc(f[4]) + '</div>' : '') +
+          (same.length ? '<details class="more"><summary>' + same.length + ' more ' + (same.length > 1 ? 'entries' : 'entry') + '</summary>' + same.map(function (x) {
+            return '<div class="small">' + grade(x.f[2]) + placed(x.f[1]) + ' <span class="dim">' + factSources(x.f) + (x.f[4] ? '. ' + esc(x.f[4]) : '') + '</span></div>'; }).join('') + '</details>' : '') +
+          '</td><td class="small">' + factSources(f) + '</td></tr>';
+      }
+      return out;
+    }
+    return (dated.length ? '<h3>Life in order</h3><table class="life"><thead><tr><th class="num">Year</th><th>Event</th><th>What is recorded</th><th>Source</th></tr></thead><tbody>' + rows(dated, true) + '</tbody></table>' : '') +
+      (other.length ? '<h3>Also recorded</h3><table class="life"><tbody>' + rows(other, false) + '</tbody></table>' : '');
+  }
   V.person = function () {
     var id = st.p, p = P[id], rel = relTo(id), o = occ(id);
     function row(label, list) { return list.length ? '<dt>' + label + '</dt><dd>' + list.map(linkLife).join(', ') + '</dd>' : ''; }
+    function key(label, text) { return text ? '<dt>' + label + '</dt><dd>' + text + '</dd>' : ''; }
     function cands(list) { return (list || []).filter(function (x) { return P[x]; }); }
     var mine = CHECKS.filter(function (c) { return c.id === id || c.also.indexOf(id) >= 0; });
     var houses = HOUSES.filter(function (h) { return h.members.indexOf(id) >= 0; });
     var srcs = (p.src || []).filter(function (s) { return S[s]; });
     var path = id !== ROOT ? K.path(ROOT, id) : null;
     return '<div class="person-head">' + avatar(id, 'big') +
-      '<h2>' + grade(p.grade) + esc(p.name) + '</h2><span class="dim">' + esc(life(id)) + '</span>' +
-      (rel ? '<span class="chip rel">' + esc(KNOWN ? rel : relPhrase(id)) + '</span>' : '') + standingChip(id) + (p.living ? '<span class="chip">living</span>' : '') + (p.notable ? '<span class="chip notable">' + mark(p.notable) + ' ' + esc(p.notable) + '</span>' : '') + '</div>' +
-      '<div class="tools">' + meButton(id) + '<a class="btn" href="' + href({ tab: 'pedigree' }) + '">Tree</a><a class="btn" href="' + href({ tab: 'fan' }) + '">Fan</a>' + (o ? '<span>' + esc(o) + '</span>' : '') + '<span class="dim">' + esc(id) + '</span></div>' +
+      '<div class="ph-main"><h2>' + grade(p.grade) + esc(p.name) + ' <span class="ph-life">' + esc(life(id)) + '</span></h2>' +
+      '<div class="ph-chips">' + (rel ? '<span class="chip rel">' + esc(KNOWN ? rel : relPhrase(id)) + '</span>' : '') + (p.notable ? '<span class="chip notable">' + mark(p.notable) + ' ' + esc(p.notable) + '</span>' : '') + (p.living ? '<span class="chip">living</span>' : '') + standingChip(id) + '</div></div>' +
+      '<div class="ph-tools">' + '<a class="btn" href="' + href({ tab: 'pedigree' }) + '">Tree</a><a class="btn" href="' + href({ tab: 'fan' }) + '">Fan</a>' + meButton(id) + '</div></div>' +
+      '<div class="pp-top"><dl class="kin">' +
+        key('Born', placed([longDate(p.b), p.bp].filter(Boolean).join(', '))) +
+        key('Died', placed([longDate(p.d), p.dp].filter(Boolean).join(', ')) || (p.living ? 'living' : '')) +
+        key('Work', esc(o) || (child(id) ? '' : '<span class="dim">not known</span>')) + key('Religion', faithHTML(id)) + '</dl>' +
       '<dl class="kin">' + row(p.fg === 'H' ? 'Father, possibly' : 'Father', p.f && P[p.f] ? [p.f] : []) + row('Or father', cands(p.fc)) +
-      row(p.mg === 'H' ? 'Mother, possibly' : 'Mother', p.m && P[p.m] ? [p.m] : []) + row('Or mother', cands(p.mc)) + row('Married', K.spouses(id)) + row('Children', K.children(id)) + row('Siblings', K.siblings(id)) + '</dl>' +
-      nameLine(id) + (path && path.length > 2 ? '<h4>From ' + (KNOWN ? 'you' : esc(first(ROOT))) + '</h4>' + pathHTML(path) : '') +
-      (mine.length ? '<h4>Checks</h4>' + mine.map(function (c) { return '<p><span class="chip ' + c.level + '">' + esc(c.kind) + '</span> ' + esc(c.text) + '</p>'; }).join('') : '') +
-      '<h3>Facts</h3>' + ((p.facts || []).length ? '<table><thead><tr><th>Fact</th><th>Value</th><th>Source</th><th>Where found</th></tr></thead><tbody>' +
-        p.facts.map(function (f) { return '<tr><td style="white-space:nowrap">' + grade(f[2]) + esc(f[0]) + '</td><td>' + placed(f[1]) + '</td><td class="small">' + f[3].map(function (s) { return S[s] ? '<span title="' + esc(s) + '">' + esc(S[s].title) + '</span>' : esc(s); }).join('; ') + '</td><td class="dim small">' + esc(f[4]) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="dim">None recorded.</p>') +
+        row(p.mg === 'H' ? 'Mother, possibly' : 'Mother', p.m && P[p.m] ? [p.m] : []) + row('Or mother', cands(p.mc)) + row('Married', K.spouses(id)) + row('Children', K.children(id)) + row('Siblings', K.siblings(id)) + '</dl></div>' +
+      (p.story ? '<h3>Story</h3><div class="story">' + linkNames(md(p.story), id) + '</div>' : '') +
       docsHTML(srcs) +
+      ((p.facts || []).length ? linkNames(lifeHTML(p.facts), id) : '') +
       (houses.length ? '<h3>Households</h3><table><tbody>' + houses.map(houseRow).join('') + '</tbody></table>' : '') +
-      (p.story ? '<h3>Story</h3>' + md(p.story) : '') +
-      (p.findings ? '<h3>Findings</h3><div class="findings">' + md(p.findings) + '</div>' : '') +
-      (p.open ? '<h3 id="lookup"><b class="todo-i">i</b> To look up</h3><div class="findings">' + md(p.open) + '</div>' : '') +
-      (srcs.length ? '<h3>Sources</h3><ul class="small">' + srcs.map(function (s) { return '<li>' + esc(s) + ' · ' + esc(S[s].title) + (K.isTree(s) ? ' <span class="chip trees">tree</span>' : '') + '</li>'; }).join('') + '</ul>' : '');
+      (p.open ? '<h3 id="lookup"><b class="todo-i">i</b> To look up</h3><div class="findings">' + linkNames(md(p.open), id) + '</div>' : '') +
+      (mine.length ? '<h3>Checks</h3>' + mine.map(function (c) { return '<p><span class="chip ' + c.level + '">' + esc(c.kind) + '</span> ' + linkNames(esc(c.text), c.id) + '</p>'; }).join('') : '') +
+      '<div class="pp-foot">' +
+      (p.findings ? '<details><summary>Research notes</summary><div class="findings">' + linkNames(md(p.findings), id) + '</div></details>' : '') +
+      (srcs.length ? '<details><summary>Sources <span class="dim">' + srcs.length + '</span></summary><ul class="small">' + srcs.map(function (s) { return '<li>' + esc(s) + ' · ' + esc(S[s].title) + (K.isTree(s) ? ' <span class="chip trees">tree</span>' : '') + '</li>'; }).join('') + '</ul></details>' : '') +
+      (path && path.length > 2 ? '<details><summary>How ' + (KNOWN ? 'you are' : esc(first(ROOT)) + ' is') + ' related</summary>' + pathHTML(path) + '</details>' : '') +
+      nameLine(id) + '<p class="dim small">' + esc(id) + '</p></div>';
   };
   function pathHTML(path) { return '<div class="path">' + path.map(function (s, i) { return (i ? '<span class="step">→ ' + esc(s.step) + '</span>' : '') + '<a class="chip" href="' + href({ tab: 'person', p: s.id }) + '">' + esc(P[s.id].name) + '</a>'; }).join('') + '</div>'; }
   function houseRow(h) { return '<tr><td class="num">' + (h.year || '') + '</td><td>' + placed(h.place) + '</td><td class="dim small">' + esc(h.ref) + '</td><td>' + h.members.map(function (m) { return link(m); }).join(', ') + '</td></tr>'; }
@@ -442,7 +535,7 @@
       '<div class="tools"><label><input type="checkbox" id="direct"' + (st.direct ? ' checked' : '') + '> Direct ancestors only</label><span>' + list.length + ' raised, ' + sideWord() + '</span></div>' +
       (list.length ? Object.keys(groups).sort(function (a, b) { return groups[b].length - groups[a].length; }).map(function (k) {
         return '<details open><summary>' + esc(k) + '<span class="count">' + groups[k].length + '</span></summary><div class="inner"><table><tbody>' + groups[k].map(function (c) {
-          return '<tr><td>' + link(c.id) + (rootAnc.has(c.id) ? ' <span class="chip rel">' + esc(relTo(c.id)) + '</span>' : '') + '</td><td>' + esc(c.text) + '</td><td>' + c.also.map(function (x) { return link(x); }).join(', ') + '</td></tr>';
+          return '<tr><td>' + link(c.id) + (rootAnc.has(c.id) ? ' <span class="chip rel">' + esc(relTo(c.id)) + '</span>' : '') + '</td><td>' + linkNames(esc(c.text), c.id) + '</td><td>' + c.also.map(function (x) { return link(x); }).join(', ') + '</td></tr>';
         }).join('') + '</tbody></table></div></details>';
       }).join('') : '<p class="empty-note">Nothing raised.</p>');
   };
@@ -490,7 +583,7 @@
     wanted.sort(function (x, y) { return x.gen - y.gen || P[x.id].name.localeCompare(P[y.id].name); });
     var wantedHTML = '<h2><b class="todo-i">i</b> To look up</h2><p class="lede">What is wanted for each person, from their record. Direct ancestors first. A person with this mark in the tree has an entry here.</p>' +
       (wanted.length ? '<table><thead><tr><th>Person</th><th>To ' + (KNOWN ? 'you' : esc(first(ROOT))) + '</th><th>Wanted</th></tr></thead><tbody>' + wanted.map(function (w) {
-        return '<tr><td style="white-space:nowrap">' + linkLife(w.id) + '</td><td class="dim" style="white-space:nowrap">' + esc(relTo(w.id)) + '</td><td>' + esc(w.text) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="empty-note">Nothing listed.</p>');
+        return '<tr><td style="white-space:nowrap">' + linkLife(w.id) + '</td><td class="dim" style="white-space:nowrap">' + esc(relTo(w.id)) + '</td><td>' + linkNames(esc(w.text), w.id) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="empty-note">Nothing listed.</p>');
     return wantedHTML + '<h2 style="margin-top:26px">Research queue</h2><p class="lede">The leads kintrace will work, in its own order of chance × value ÷ cost.</p>' +
       (leads.length ? '<table><thead><tr><th>Lead</th><th>Status</th><th class="num">Priority</th><th>Person</th><th>Goal</th><th>Record sets</th></tr></thead><tbody>' + leads.map(function (l) {
         return '<tr><td>' + esc(l.id) + '</td><td>' + esc(l.status) + (l.after ? ' <span class="dim small">after ' + esc([].concat(l.after).join(', ')) + '</span>' : '') + '</td><td class="num">' + pri(l).toFixed(2) + '</td><td>' + link(l.person) + '</td><td>' + esc(l.goal) + '<br><span class="dim small">' + esc(l.notes || '') + '</span></td><td class="small">' + esc([].concat(l.record_sets || []).join('; ')) + '</td></tr>';
@@ -578,7 +671,7 @@
   card.className = 'hovercard'; card.hidden = true;
   document.body.appendChild(card);
   function hideCard() { if (pinned) return; card.hidden = true; cardFor = null; }
-  function unpin() { pinned = false; card.classList.remove('pinned'); hideCard(); }
+  function unpin() { pinned = false; card.classList.remove('pinned'); hideCard(); card.innerHTML = ''; }      // emptied, so a recording stops
   main.addEventListener('mouseover', function (e) {
     if (pinned) return;
     var t = e.target.closest ? e.target.closest('[data-card]') : null;
@@ -615,7 +708,7 @@
   document.addEventListener('click', hideCard);
   var resizeTimer;
   window.addEventListener('resize', function () { if (st.tab !== 'pedigree') return; clearTimeout(resizeTimer); resizeTimer = setTimeout(function () { render(true); }, 120); });
-  window.addEventListener('hashchange', function () { var was = st.tab; read(); if (was !== st.tab && st.tab !== 'people') st.q = st.tab === 'households' ? '' : st.q; render(); });
+  window.addEventListener('hashchange', function () { if (pinned) unpin(); var was = st.tab; read(); if (was !== st.tab && st.tab !== 'people') st.q = st.tab === 'households' ? '' : st.q; render(); });
   read();
   render();
   meLabel();
