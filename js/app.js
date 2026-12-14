@@ -400,11 +400,18 @@
   };
 
   // The documents held for a list of sources: a row of thumbnails, each opening the full image over the page.
-  // The control for a recording: a player, or on the shared page a button that fetches and opens it first.
+  // The player for a recording on a person's page: play, steps back and forward, a bar to drag, the speed,
+  // and the transcript, where a click on a line goes to that moment.
   function player(s) {
-    return /\.enc$/.test(S[s].audio)
-      ? '<button class="btn" data-audio="' + esc(s) + '">Listen' + (S[s].audioMB ? ' (' + S[s].audioMB + ' MB)' : '') + '</button>'
-      : '<audio controls preload="none" src="' + esc(S[s].audio) + '"></audio>';
+    var src = S[s], lines = src.lines || [];
+    return '<div class="player" data-player="' + esc(s) + '"><div class="pl-row">' +
+      '<button class="pl-btn" data-play="' + esc(s) + '" title="Play or pause" aria-label="Play or pause">▶</button>' +
+      '<button class="pl-step" data-skip="-10" title="Back 10 seconds">−10s</button><button class="pl-step" data-skip="10" title="Forward 10 seconds">+10s</button><button class="pl-step" data-skip="60" title="Forward a minute">+1m</button>' +
+      '<input class="pl-seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Position in the recording">' +
+      '<span class="pl-time">0:00 / ' + clock(src.dur) + '</span>' +
+      '<select class="pl-rate" title="Speed" aria-label="Speed">' + [0.75, 1, 1.25, 1.5, 2].map(function (r) { return '<option value="' + r + '"' + (r === soundRate ? ' selected' : '') + '>' + r + '×</option>'; }).join('') + '</select></div>' +
+      (lines.length ? '<details class="pl-script"><summary>Transcript <span class="dim">' + lines.length + ' lines, made by machine and not corrected; click a line to hear it</span></summary><div class="pl-lines">' +
+        lines.map(function (l, i) { return '<p data-at="' + l[0] + '" data-i="' + i + '"><span class="tc">' + clock(l[0]) + '</span>' + esc(l[1]) + '</p>'; }).join('') + '</div></details>' : '') + '</div>';
   }
   function docsHTML(srcs) {
     var have = srcs.filter(function (s) { return S[s].img; });
@@ -416,28 +423,14 @@
       return '<a class="doc" href="#" data-doc="' + esc(s) + '" title="' + esc(S[s].title) + '"><img src="' + esc(S[s].img) + '" alt="" loading="lazy"><span>' + esc(S[s].title) + '</span></a>';
     }).join('') + '</div>' : '');
   }
-  // On the shared page a recording is its own locked file, fetched and opened only when asked for.
-  document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('[data-audio]');
-    if (!b || b.disabled) return;
-    var s = S[b.getAttribute('data-audio')], pass = null;
-    try { pass = sessionStorage.getItem('kin.pass'); } catch (err) { /* none kept */ }
-    if (!s || !pass) { b.textContent = 'Reload the page and type the passphrase again to listen'; return; }
-    b.disabled = true; b.textContent = 'Fetching…';
-    fetch(s.audio).then(function (r) { if (!r.ok) throw new Error('missing'); return r.arrayBuffer(); })
-      .then(function (buf) { b.textContent = 'Opening…'; return unlock(buf, pass); })
-      .then(function (plain) {
-        var a = document.createElement('audio');
-        a.controls = true; a.src = URL.createObjectURL(new Blob([plain], { type: s.audioType || 'audio/mpeg' }));
-        b.replaceWith(a); a.play().catch(function () { /* the visitor presses play */ });
-      })
-      .catch(function () { b.disabled = false; b.textContent = 'Could not open the recording. Try again'; });
-  });
-  // The play button in a person's card. One recording plays at a time; on the shared page it is fetched and opened first.
-  var sound = null, soundUrls = {};
+  // One recording plays at a time, whichever control started it: the loudspeaker beside a name, the button in
+  // a card, or the player on a person's page. On the shared page the sound is its own locked file, fetched and opened when first asked for.
+  var sound = null, soundUrls = {}, soundRate = 1;
   function soundUrl(s) {
     if (soundUrls[s]) return Promise.resolve(soundUrls[s]);
-    if (!/\.enc$/.test(S[s].audio)) return Promise.resolve(soundUrls[s] = S[s].audio);
+    if (!/\.enc$/.test(S[s].audio)) {        // unlocked, on this computer: taken whole, because a plain local server gives no byte ranges and the bar could not move
+      return fetch(S[s].audio).then(function (r) { if (!r.ok) throw new Error('missing'); return r.blob(); }).then(function (bl) { return (soundUrls[s] = URL.createObjectURL(bl)); });
+    }
     var pass = null;
     try { pass = sessionStorage.getItem('kin.pass'); } catch (err) { /* none kept */ }
     if (!pass) return Promise.reject(new Error('locked'));
@@ -446,34 +439,77 @@
       .then(function (plain) { return (soundUrls[s] = URL.createObjectURL(new Blob([plain], { type: S[s].audioType || 'audio/mpeg' }))); });
   }
   function clock(n) { n = Math.floor(n || 0); return Math.floor(n / 60) + ':' + ('0' + n % 60).slice(-2); }
-  function soundShow() {
-    [].forEach.call(document.querySelectorAll('svg.snd[data-play]'), function (i) { i.classList.toggle('on', !!(sound && sound.sid === i.getAttribute('data-play') && (sound.loading || (sound.audio && !sound.audio.paused)))); });
-    var b = document.querySelector('.hc-play'), tm = document.querySelector('.hc-time');
-    if (!b) return;
-    var mine = sound && sound.sid === b.getAttribute('data-play');
-    b.textContent = mine && sound.loading ? '…' : mine && !sound.audio.paused ? '❚❚' : '▶';
-    if (tm) tm.textContent = mine && sound.audio && (sound.audio.currentTime || !sound.audio.paused) ? clock(sound.audio.currentTime) + ' / ' + clock(sound.audio.duration) : '';
+  // the recording for s, made ready (and the one before it stopped); resolves with its audio element
+  function soundFor(s, fromCard) {
+    if (sound && sound.sid === s && sound.ready) return sound.ready;
+    soundStop();
+    var mine = sound = { sid: s, loading: true, audio: null, card: !!fromCard, ready: null };
+    mine.ready = soundUrl(s).then(function (url) {
+      var a = mine.audio = new Audio(url);
+      a.playbackRate = soundRate;
+      mine.loading = false;
+      ['play', 'pause', 'timeupdate', 'ended', 'loadedmetadata', 'seeked', 'ratechange'].forEach(function (ev) { a.addEventListener(ev, soundShow); });
+      return new Promise(function (ok) { if (a.readyState >= 1) ok(a); else a.addEventListener('loadedmetadata', function () { ok(a); }, { once: true }); });
+    });
+    mine.ready.catch(function () { if (sound === mine) sound = null; soundShow(); });
+    soundShow();
+    return mine.ready;
   }
   function soundStop() { if (sound && sound.audio) sound.audio.pause(); }
-  document.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('svg.snd[data-play]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); } });
+  function soundShow() {
+    [].forEach.call(document.querySelectorAll('svg.snd[data-play]'), function (i) { i.classList.toggle('on', !!(sound && sound.sid === i.getAttribute('data-play') && (sound.loading || (sound.audio && !sound.audio.paused)))); });
+    function glyph(s) { var mine = sound && sound.sid === s; return mine && sound.loading ? '…' : mine && sound.audio && !sound.audio.paused ? '❚❚' : '▶'; }
+    var b = document.querySelector('.hc-play'), tm = document.querySelector('.hc-time');
+    if (b) {
+      var mineC = sound && sound.sid === b.getAttribute('data-play');
+      b.textContent = glyph(b.getAttribute('data-play'));
+      if (tm) tm.textContent = mineC && sound.audio && (sound.audio.currentTime || !sound.audio.paused) ? clock(sound.audio.currentTime) + ' / ' + clock(sound.audio.duration) : '';
+    }
+    [].forEach.call(document.querySelectorAll('.player[data-player]'), function (pl) {
+      var s = pl.getAttribute('data-player'), mine = sound && sound.sid === s && sound.audio, a = mine ? sound.audio : null;
+      pl.querySelector('.pl-btn').textContent = glyph(s);
+      var dur = a && isFinite(a.duration) ? a.duration : S[s].dur || 0, at = a ? a.currentTime : 0, seek = pl.querySelector('.pl-seek');
+      if (!seek.matches(':active')) seek.value = dur ? Math.round(at / dur * 1000) : 0;
+      pl.querySelector('.pl-time').textContent = clock(at) + ' / ' + clock(dur);
+      var lines = S[s].lines || [], box = pl.querySelector('.pl-lines');
+      if (!box || !lines.length) return;
+      var k = -1;
+      if (a && (at || !a.paused)) { var lo = 0, hi = lines.length - 1; while (lo <= hi) { var mid = (lo + hi) >> 1; if (lines[mid][0] <= at + 0.05) { k = mid; lo = mid + 1; } else hi = mid - 1; } }
+      var was = box.querySelector('p.now'), now = k >= 0 ? box.children[k] : null;
+      if (was === now) return;
+      if (was) was.classList.remove('now');
+      if (now) { now.classList.add('now'); if (pl.querySelector('.pl-script').open && !a.paused) { var top = now.offsetTop - box.offsetTop; if (top < box.scrollTop || top > box.scrollTop + box.clientHeight - 40) box.scrollTop = Math.max(0, top - 40); } }
+    });
+  }
+  function failed(el) { if (el) el.title = 'Could not open the recording. Reload the page and try again'; }
   document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('[data-play]');
-    if (!b) return;
+    var el = e.target.closest ? e.target.closest('[data-play], [data-skip], .pl-lines p[data-at]') : null;
+    if (!el) return;
     e.preventDefault();
-    var s = b.getAttribute('data-play'), inCard = !!b.closest('.hovercard');
-    if (!S[s]) return;
-    if (sound && sound.sid === s && sound.audio) { if (sound.audio.paused) sound.audio.play(); else sound.audio.pause(); return soundShow(); }
-    soundStop();
-    var mine = sound = { sid: s, loading: true, audio: null, card: inCard };
-    soundShow();
-    soundUrl(s).then(function (url) {
-      if (sound !== mine) return;
-      var a = mine.audio = new Audio(url);
-      mine.loading = false;
-      ['play', 'pause', 'timeupdate', 'ended', 'loadedmetadata'].forEach(function (ev) { a.addEventListener(ev, soundShow); });
-      return a.play();
-    }).catch(function () { if (sound === mine) sound = null; soundShow(); if (inCard) b.title = 'Could not open the recording. Reload the page and try again'; });
+    var pl = el.closest('.player'), s = el.getAttribute('data-play') || (pl && pl.getAttribute('data-player'));
+    if (!s || !S[s]) return;
+    var mine = sound && sound.sid === s && sound.audio;
+    if (el.hasAttribute('data-play')) {
+      if (mine) { if (sound.audio.paused) sound.audio.play(); else sound.audio.pause(); return soundShow(); }
+      return soundFor(s, !!el.closest('.hovercard')).then(function (a) { return a.play(); }).catch(function () { failed(el); });
+    }
+    soundFor(s).then(function (a) {
+      if (el.hasAttribute('data-skip')) a.currentTime = Math.max(0, Math.min((a.duration || 0) - 0.2, a.currentTime + (+el.getAttribute('data-skip'))));
+      else { a.currentTime = +el.getAttribute('data-at'); if (a.paused) a.play(); }
+      soundShow();
+    }).catch(function () { failed(el); });
   });
+  document.addEventListener('input', function (e) {          // dragging the bar
+    if (!e.target.matches || !e.target.matches('.pl-seek')) return;
+    var s = e.target.closest('.player').getAttribute('data-player'), frac = e.target.value / 1000;
+    soundFor(s).then(function (a) { a.currentTime = frac * (a.duration || 0); soundShow(); }).catch(function () { failed(e.target); });
+  });
+  document.addEventListener('change', function (e) {
+    if (!e.target.matches || !e.target.matches('.pl-rate')) return;
+    soundRate = +e.target.value || 1;
+    if (sound && sound.audio) sound.audio.playbackRate = soundRate;
+  });
+  document.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('svg.snd[data-play]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); } });
   function showDoc(s) {
     var v = document.createElement('div');
     v.className = 'docview';
