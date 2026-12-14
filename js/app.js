@@ -412,7 +412,7 @@
       '<input class="pl-seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Position in the recording">' +
       '<span class="pl-time">0:00 / ' + clock(src.dur) + '</span>' +
       '<select class="pl-rate" title="Speed" aria-label="Speed">' + [0.75, 1, 1.25, 1.5, 2].map(function (r) { return '<option value="' + r + '"' + (r === soundRate ? ' selected' : '') + '>' + r + '×</option>'; }).join('') + '</select></div>' +
-      (lines.length ? '<details class="pl-script"><summary>Transcript <span class="dim">' + lines.length + ' lines, made by machine and not corrected; click a line to hear it</span></summary><div class="pl-lines">' +
+      (lines.length ? '<details class="pl-script"><summary>Transcript <span class="dim">' + lines.length + ' lines, made by machine and corrected in part by ear; click a line to hear it</span></summary><div class="pl-lines">' +
         lines.map(function (l, i) { return '<p data-at="' + l[0] + '" data-i="' + i + '"><span class="tc">' + clock(l[0]) + '</span>' + esc(l[1]) + '</p>'; }).join('') + '</div></details>' : '') + '</div>';
   }
   function docsHTML(srcs) {
@@ -512,11 +512,29 @@
     if (sound && sound.audio) sound.audio.playbackRate = soundRate;
   });
   document.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('svg.snd[data-play]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); } });
-  function showDoc(s) {
+  function showDoc(s) { showPicture(S[s].img, esc(s) + ' · ' + esc(S[s].title)); }
+  // Group photographs: who is in each, in order, with links; shown on the page of everyone in the picture.
+  var GROUPS = (D.groups || []).filter(function (g) { return g.img; });
+  function groupCaption(g) {
+    var who = (g.people || []).map(function (x) { return P[x] ? link(x) : esc(x); }).join(', ');
+    return '<b>' + esc(g.title || 'Photograph') + '</b>' + (g.date ? ', ' + esc(g.date) : '') + (who ? '. ' + (g.order ? esc(g.order.charAt(0).toUpperCase() + g.order.slice(1)) + ': ' : '') + who : '') +
+      (g.by && P[g.by] ? '. Taken' + (g.byNote ? ', ' + esc(g.byNote) + ',' : '') + ' by ' + link(g.by) : '') + '.';
+  }
+  function photosHTML(id) {
+    var mine = GROUPS.filter(function (g) { return (g.people || []).indexOf(id) >= 0 || g.by === id; });
+    return mine.length ? '<h3>Photographs</h3><div class="docs photos">' + mine.map(function (g) {
+      return '<figure class="photo"><a href="#" data-group="' + GROUPS.indexOf(g) + '"><img src="' + esc(g.img) + '" alt="' + esc(g.title || '') + '" loading="lazy"></a><figcaption>' + groupCaption(g) + '</figcaption></figure>';
+    }).join('') + '</div>' : '';
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('[data-group]');
+    if (a && GROUPS[+a.getAttribute('data-group')]) { e.preventDefault(); var g = GROUPS[+a.getAttribute('data-group')]; showPicture(g.img, groupCaption(g)); }
+  });
+  function showPicture(src, captionHTML) {
     var v = document.createElement('div');
     v.className = 'docview';
-    v.innerHTML = '<figure><img src="' + esc(S[s].img) + '" alt=""><figcaption>' + esc(s) + ' · ' + esc(S[s].title) + '<span class="dim"> · click to zoom, Esc or the edge to close</span></figcaption></figure>';
-    v.addEventListener('click', function (e) { if (e.target.tagName === 'IMG') v.classList.toggle('zoom'); else v.remove(); });
+    v.innerHTML = '<figure><img src="' + esc(src) + '" alt=""><figcaption>' + captionHTML + '<span class="dim"> · click to zoom, Esc or the edge to close</span></figcaption></figure>';
+    v.addEventListener('click', function (e) { if (e.target.tagName === 'IMG') v.classList.toggle('zoom'); else if (!e.target.closest('a')) v.remove(); else v.remove(); });
     document.body.appendChild(v);
   }
   document.addEventListener('click', function (e) {
@@ -588,6 +606,7 @@
         row(p.mg === 'H' ? 'Mother, possibly' : 'Mother', p.m && P[p.m] ? [p.m] : []) + row('Or mother', cands(p.mc)) + row('Married', K.spouses(id)) + row('Children', K.children(id)) + row('Siblings', K.siblings(id)) + '</dl></div>' +
       (p.story ? '<h3>Story</h3><div class="story">' + linkNames(md(p.story), id) + '</div>' : '') +
       ((p.facts || []).length ? linkNames(workHTML(p.facts), id) : '') +
+      photosHTML(id) +
       docsHTML(srcs) +
       ((p.facts || []).length ? linkNames(lifeHTML(p.facts), id) : '') +
       (houses.length ? '<h3>Households</h3><table><tbody>' + houses.map(houseRow).join('') + '</tbody></table>' : '') +

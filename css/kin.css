@@ -346,3 +346,10 @@ svg.snd.on { color: var(--verm); }
 /* working life on a person's page */
 table.work { max-width: 100%; }
 table.work td.yr { width: 64px; white-space: nowrap; }
+
+/* group photographs on a person's page */
+.photos { gap: 14px; }
+figure.photo { margin: 0; width: min(100%, 420px); }
+figure.photo img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 3px; cursor: zoom-in; }
+figure.photo figcaption { margin-top: 5px; font-size: 12px; line-height: 1.4; color: var(--text); }
+.docview figcaption a { color: #fff; }
