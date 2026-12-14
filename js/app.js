@@ -754,6 +754,21 @@
     if (pinned) unpin();
   }, true);
   document.addEventListener('keydown', function (e) { if (pinned && e.key === 'Escape') unpin(); });
+  // A double click on a person's box in the tree, or on their card, opens their page. The first click of the
+  // pair has already re-centred the tree, so the box is remembered from that click and not read from where the second lands.
+  var lastBox = { id: null, at: 0 };
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.pbox[data-card]') : null;
+    if (b && !e.target.closest('.todo-i, .fold')) lastBox = { id: b.dataset.card, at: Date.now() };
+  }, true);
+  document.addEventListener('dblclick', function (e) {
+    var inCard = !card.hidden && card.contains(e.target) && cardFor && !e.target.closest('a, button');
+    var id = inCard ? cardFor.dataset.card : (Date.now() - lastBox.at < 700 ? lastBox.id : null);
+    if (!id || !P[id]) return;
+    e.preventDefault();
+    if (pinned) unpin();
+    go({ tab: 'person', p: id });
+  });
   main.addEventListener('mouseleave', hideCard);
   main.addEventListener('scroll', hideCard);
   document.addEventListener('click', hideCard);
