@@ -19,7 +19,7 @@
   var st = { tab: 'overview', p: START, side: 'all', gens: null, sibs: localStorage.getItem('kin.sibs') === '1', q: '', sort: 'name', dir: 1, direct: false, a: ROOT, b: '', folded: {} };
   var rootAnc = K.ancestors(ROOT), CHECKS = K.checks(), HOUSES = K.households();
   var TABS = [['overview', 'Overview'], ['pedigree', 'Tree'], ['fan', 'Fan'], ['person', 'Person'], ['people', 'People'],
-    ['relation', 'Relationship'], ['checks', 'Checks'], ['households', 'Households'], ['places', 'Places'], ['burials', 'Burials'],
+    ['relation', 'Relationship'], ['checks', 'Checks'], ['households', 'Households'], ['places', 'Places'], ['burials', 'Burials'], ['photos', 'Photographs'],
     ['surnames', 'Surnames'], ['sources', 'Sources'], ['research', 'To look up']];
 
   // ---------- helpers ----------
@@ -514,21 +514,50 @@
   document.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('svg.snd[data-play]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); } });
   function showDoc(s) { showPicture(S[s].img, esc(s) + ' · ' + esc(S[s].title)); }
   // Group photographs: who is in each, in order, with links; shown on the page of everyone in the picture.
-  var GROUPS = (D.groups || []).filter(function (g) { return g.img; });
+  var GROUPS = (D.groups || []).filter(function (g) { return g.img; }), picUrls = {};
   function groupCaption(g) {
-    var who = (g.people || []).map(function (x) { return P[x] ? link(x) : esc(x); }).join(', ');
-    return '<b>' + esc(g.title || 'Photograph') + '</b>' + (g.date ? ', ' + esc(g.date) : '') + (who ? '. ' + (g.order ? esc(g.order.charAt(0).toUpperCase() + g.order.slice(1)) + ': ' : '') + who : '') +
-      (g.by && P[g.by] ? '. Taken' + (g.byNote ? ', ' + esc(g.byNote) + ',' : '') + ' by ' + link(g.by) : '') + '.';
+    var who = (g.people || []).map(function (x) { return P[x] ? link(x) : esc(x); }), all = who.concat(g.others ? [esc(g.others)] : []).join(', ');
+    return '<b>' + esc(g.title || 'Photograph') + '</b>' + (g.date ? ', ' + esc(g.date) : '') + (g.where ? ', ' + esc(g.where) : '') +
+      (all ? '. ' + (g.order ? esc(g.order.charAt(0).toUpperCase() + g.order.slice(1)) : 'In the picture') + ': ' + all : '') +
+      (g.by && P[g.by] ? '. Taken' + (g.byNote ? ', ' + esc(g.byNote) + ',' : '') + ' by ' + link(g.by) : '') + '.' + (g.note ? ' ' + esc(g.note) : '');
   }
+  // A photograph's address: the file itself on this computer; on the shared page its own locked file, fetched and opened when first shown.
+  function picUrl(g) {
+    if (picUrls[g.img]) return Promise.resolve(picUrls[g.img]);
+    if (!/\.enc$/.test(g.img)) return Promise.resolve(picUrls[g.img] = g.img);
+    var pass = null;
+    try { pass = sessionStorage.getItem('kin.pass'); } catch (err) { /* none kept */ }
+    if (!pass) return Promise.reject(new Error('locked'));
+    var job = fetch(g.img).then(function (r) { if (!r.ok) throw new Error('missing'); return r.arrayBuffer(); })
+      .then(function (buf) { return unlock(buf, pass); }).then(function (plain) { return URL.createObjectURL(new Blob([plain], { type: 'image/jpeg' })); });
+    return (picUrls[g.img] = job).then(function (u) { return (picUrls[g.img] = u); });
+  }
+  function figureHTML(g) {
+    return '<figure class="photo"><a href="#" data-group="' + GROUPS.indexOf(g) + '"><img data-pic="' + GROUPS.indexOf(g) + '" alt="' + esc(g.title || '') + '"></a><figcaption>' + groupCaption(g) + '</figcaption></figure>';
+  }
+  function fillPictures() {
+    [].forEach.call(document.querySelectorAll('img[data-pic]:not([src])'), function (im) {
+      var g = GROUPS[+im.getAttribute('data-pic')];
+      if (!g || im.dataset.wait) return;
+      im.dataset.wait = '1';
+      Promise.resolve(picUrl(g)).then(function (u) { im.src = u; }).catch(function () { im.alt = 'This picture could not be opened'; });
+    });
+  }
+  new MutationObserver(fillPictures).observe(document.body, { childList: true, subtree: true });
   function photosHTML(id) {
     var mine = GROUPS.filter(function (g) { return (g.people || []).indexOf(id) >= 0 || g.by === id; });
-    return mine.length ? '<h3>Photographs</h3><div class="docs photos">' + mine.map(function (g) {
-      return '<figure class="photo"><a href="#" data-group="' + GROUPS.indexOf(g) + '"><img src="' + esc(g.img) + '" alt="' + esc(g.title || '') + '" loading="lazy"></a><figcaption>' + groupCaption(g) + '</figcaption></figure>';
-    }).join('') + '</div>' : '';
+    return mine.length ? '<h3>Photographs</h3><div class="docs photos">' + mine.map(figureHTML).join('') + '</div>' : '';
   }
+  V.photos = function () {
+    return '<h2>Photographs</h2><p class="lede">Every photograph of more than one person, and of places. ' + GROUPS.length + ' held. A photograph also appears on the page of each person named in it.</p>' +
+      (GROUPS.length ? '<div class="docs photos gallery">' + GROUPS.map(figureHTML).join('') + '</div>' : '<p class="empty-note">None yet.</p>');
+  };
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('[data-group]');
-    if (a && GROUPS[+a.getAttribute('data-group')]) { e.preventDefault(); var g = GROUPS[+a.getAttribute('data-group')]; showPicture(g.img, groupCaption(g)); }
+    if (!a || !GROUPS[+a.getAttribute('data-group')]) return;
+    e.preventDefault();
+    var g = GROUPS[+a.getAttribute('data-group')];
+    Promise.resolve(picUrl(g)).then(function (u) { showPicture(u, groupCaption(g)); }).catch(function () { /* stays closed */ });
   });
   function showPicture(src, captionHTML) {
     var v = document.createElement('div');

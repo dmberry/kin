@@ -353,3 +353,9 @@ figure.photo { margin: 0; width: min(100%, 420px); }
 figure.photo img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 3px; cursor: zoom-in; }
 figure.photo figcaption { margin-top: 5px; font-size: 12px; line-height: 1.4; color: var(--text); }
 .docview figcaption a { color: #fff; }
+
+/* photographs: a blank the shape of a print until the picture arrives; the Photographs tab as a grid */
+figure.photo img { min-height: 120px; background: var(--surface); }
+figure.photo img[src] { min-height: 0; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px 16px; align-items: start; }
+.gallery figure.photo { width: auto; }
