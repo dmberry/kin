@@ -69,7 +69,9 @@
     return html.split(/(<[^>]+>)/).map(function (seg) {
       if (seg.charAt(0) === '<') { if (/^<a[\s>]/i.test(seg)) inA++; else if (/^<\/a>/i.test(seg)) inA = Math.max(0, inA - 1); return seg; }
       if (inA) return seg;
-      return seg.replace(ix.re, function (m, pre, name) { var pid = ix.map[name.replace(/&#39;/g, "'").replace(/&amp;/g, '&')] || ix.map[name]; if (!pid) return m;
+      return seg.replace(ix.re, function (m, pre, name, at, whole) {
+        if (name.indexOf(' ') < 0 && /^\s+[A-Z]/.test(whole.slice(at + m.length))) return m;      // a first name that begins a longer name is left alone
+        var pid = ix.map[name.replace(/&#39;/g, "'").replace(/&amp;/g, '&')] || ix.map[name]; if (!pid) return m;
         var shown = name.indexOf(' ') < 0 ? esc(name + ' ' + P[pid].name.split(/\s+/).pop()) : name;      // a first name alone is shown with the surname
         return pre + '<a class="nm-link" href="' + href({ tab: 'person', p: pid }) + '">' + shown + '</a>'; });
     }).join('');
@@ -528,8 +530,21 @@
   var FACT_ORDER = { Born: 0, Baptised: 1, Died: 8, Buried: 9 }, GRADE_RANK = { D: 0, P: 1, F: 2, H: 3 };
   function factYear(f) { var m = /\b(1[5-9]\d\d|20[0-2]\d)\b/.exec(f[1] || ''); return m ? +m[1] : null; }
   function factSources(f) { return f[3].map(function (s) { return S[s] ? '<span title="' + esc(s) + '">' + esc(S[s].title) + '</span>' : esc(s); }).join('; '); }
+  // Working life: every occupation and period of service recorded, in the order of the person's record, which is kept in order of time.
+  var WORK = /^(Occupation|Service|Military|Apprenticeship)$/;
+  function workHTML(facts) {
+    var jobs = facts.filter(function (f) { return WORK.test(f[0]); });
+    if (!jobs.length) return '';
+    return '<h3>Working life</h3><table class="life work"><tbody>' + jobs.map(function (f) {
+      var m = /\s*\(((?:about |c\. ?)?(?:1[5-9]\d\d|20[0-2]\d)(?:[–-]\d{2,4})?)\)\s*$/.exec(f[1]), y = m ? m[1] : (factYear(f) && /^\D*\d{4}/.test(f[1]) ? String(factYear(f)) : '');
+      var what = m ? f[1].slice(0, m.index) : f[1];
+      return '<tr><td class="num yr">' + esc(y) + '</td><td>' + grade(f[2]) + placed(what) + (f[0] !== 'Occupation' ? ' <span class="dim small">' + esc(f[0].toLowerCase()) + '</span>' : '') +
+        (f[4] ? '<div class="dim small">' + esc(f[4]) + '</div>' : '') + '</td><td class="small">' + factSources(f) + '</td></tr>';
+    }).join('') + '</tbody></table>';
+  }
   function lifeHTML(facts) {
     var dated = [], other = [];
+    facts = facts.filter(function (f) { return !WORK.test(f[0]); });
     facts.forEach(function (f, i) { var y = factYear(f); (y ? dated : other).push({ f: f, y: y, i: i }); });
     function rank(x) { return GRADE_RANK[x.f[2]] == null ? 2 : GRADE_RANK[x.f[2]]; }
     function exact(x) { return /^\d/.test(x.f[1]) ? 0 : 1; }      // a day or year before a quarter of registration
@@ -572,6 +587,7 @@
       '<dl class="kin">' + row(p.fg === 'H' ? 'Father, possibly' : 'Father', p.f && P[p.f] ? [p.f] : []) + row('Or father', cands(p.fc)) +
         row(p.mg === 'H' ? 'Mother, possibly' : 'Mother', p.m && P[p.m] ? [p.m] : []) + row('Or mother', cands(p.mc)) + row('Married', K.spouses(id)) + row('Children', K.children(id)) + row('Siblings', K.siblings(id)) + '</dl></div>' +
       (p.story ? '<h3>Story</h3><div class="story">' + linkNames(md(p.story), id) + '</div>' : '') +
+      ((p.facts || []).length ? linkNames(workHTML(p.facts), id) : '') +
       docsHTML(srcs) +
       ((p.facts || []).length ? linkNames(lifeHTML(p.facts), id) : '') +
       (houses.length ? '<h3>Households</h3><table><tbody>' + houses.map(houseRow).join('') + '</tbody></table>' : '') +

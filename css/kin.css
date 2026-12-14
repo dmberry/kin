@@ -342,3 +342,7 @@ h2 svg.snd { width: 17px; height: 17px; vertical-align: 0; margin-left: 7px; }
 svg.snd[data-play] { cursor: pointer; pointer-events: auto; }
 svg.snd[data-play]:hover { color: var(--ink); }
 svg.snd.on { color: var(--verm); }
+
+/* working life on a person's page */
+table.work { max-width: 100%; }
+table.work td.yr { width: 64px; white-space: nowrap; }
