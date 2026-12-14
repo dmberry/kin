@@ -91,7 +91,7 @@
   // A person with a recording of their own carries a small loudspeaker wherever their name stands in a list or a box.
   function audioOf(id) { return (P[id].src || []).filter(function (s) { return S[s] && S[s].audio && S[s].who === id; })[0] || null; }
   function sndIcon(id) {
-    return !P[id] || !audioOf(id) ? '' : '<svg class="snd" viewBox="0 0 16 16" width="12" height="12"><title>A recording of ' + esc(first(id)) + ' is held</title>' +
+    return !P[id] || !audioOf(id) ? '' : '<svg class="snd" data-play="' + esc(audioOf(id)) + '" role="button" tabindex="0" viewBox="0 0 16 16" width="12" height="12"><title>Play the recording of ' + esc(first(id)) + '. Click again to stop</title>' +
       '<path d="M2 6h2.500L8 3v10L4.500 10H2z"/><path class="line" d="M10.300 5.700a3.200 3.200 0 0 1 0 4.600M12.200 3.900a6 6 0 0 1 0 8.200"/></svg>';
   }
   function linkLife(id) { var l = life(id); return link(id) + sndIcon(id) + (l ? ' <span class="dim small">' + l + '</span>' : ''); }
@@ -447,6 +447,7 @@
   }
   function clock(n) { n = Math.floor(n || 0); return Math.floor(n / 60) + ':' + ('0' + n % 60).slice(-2); }
   function soundShow() {
+    [].forEach.call(document.querySelectorAll('svg.snd[data-play]'), function (i) { i.classList.toggle('on', !!(sound && sound.sid === i.getAttribute('data-play') && (sound.loading || (sound.audio && !sound.audio.paused)))); });
     var b = document.querySelector('.hc-play'), tm = document.querySelector('.hc-time');
     if (!b) return;
     var mine = sound && sound.sid === b.getAttribute('data-play');
@@ -454,15 +455,16 @@
     if (tm) tm.textContent = mine && sound.audio && (sound.audio.currentTime || !sound.audio.paused) ? clock(sound.audio.currentTime) + ' / ' + clock(sound.audio.duration) : '';
   }
   function soundStop() { if (sound && sound.audio) sound.audio.pause(); }
+  document.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('svg.snd[data-play]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); } });
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-play]');
     if (!b) return;
     e.preventDefault();
-    var s = b.getAttribute('data-play');
+    var s = b.getAttribute('data-play'), inCard = !!b.closest('.hovercard');
     if (!S[s]) return;
     if (sound && sound.sid === s && sound.audio) { if (sound.audio.paused) sound.audio.play(); else sound.audio.pause(); return soundShow(); }
     soundStop();
-    var mine = sound = { sid: s, loading: true, audio: null };
+    var mine = sound = { sid: s, loading: true, audio: null, card: inCard };
     soundShow();
     soundUrl(s).then(function (url) {
       if (sound !== mine) return;
@@ -470,7 +472,7 @@
       mine.loading = false;
       ['play', 'pause', 'timeupdate', 'ended', 'loadedmetadata'].forEach(function (ev) { a.addEventListener(ev, soundShow); });
       return a.play();
-    }).catch(function () { if (sound === mine) sound = null; b.textContent = '▶'; b.title = 'Could not open the recording. Reload the page and try again'; });
+    }).catch(function () { if (sound === mine) sound = null; soundShow(); if (inCard) b.title = 'Could not open the recording. Reload the page and try again'; });
   });
   function showDoc(s) {
     var v = document.createElement('div');
@@ -721,7 +723,7 @@
   card.className = 'hovercard'; card.hidden = true;
   document.body.appendChild(card);
   function hideCard() { if (pinned) return; card.hidden = true; cardFor = null; }
-  function unpin() { pinned = false; card.classList.remove('pinned'); hideCard(); soundStop(); }
+  function unpin() { pinned = false; card.classList.remove('pinned'); hideCard(); if (sound && sound.card) soundStop(); }
   main.addEventListener('mouseover', function (e) {
     if (pinned) return;
     var i = e.target.closest ? e.target.closest('.todo-i') : null, t = i ? i.closest('[data-card]') : null;      // only the (i) brings the card up
@@ -759,7 +761,7 @@
   var lastBox = { id: null, at: 0 };
   document.addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('.pbox[data-card]') : null;
-    if (b && !e.target.closest('.todo-i, .fold')) lastBox = { id: b.dataset.card, at: Date.now() };
+    if (b && !e.target.closest('.todo-i, .fold, .snd')) lastBox = { id: b.dataset.card, at: Date.now() };
   }, true);
   document.addEventListener('dblclick', function (e) {
     var inCard = !card.hidden && card.contains(e.target) && cardFor && !e.target.closest('a, button');
@@ -774,7 +776,7 @@
   document.addEventListener('click', hideCard);
   var resizeTimer;
   window.addEventListener('resize', function () { if (st.tab !== 'pedigree') return; clearTimeout(resizeTimer); resizeTimer = setTimeout(function () { render(true); }, 120); });
-  window.addEventListener('hashchange', function () { if (pinned) unpin(); var was = st.tab; read(); if (was !== st.tab && st.tab !== 'people') st.q = st.tab === 'households' ? '' : st.q; render(); });
+  window.addEventListener('hashchange', function () { if (pinned) unpin(); var was = st.tab; read(); if (was !== st.tab && st.tab !== 'people') st.q = st.tab === 'households' ? '' : st.q; render(); soundShow(); });
   read();
   render();
   meLabel();

@@ -322,3 +322,8 @@ h2 svg.snd { width: 17px; height: 17px; vertical-align: 0; margin-left: 7px; }
 .pbox > .todo-i:hover { opacity: 1; border-color: var(--ink); color: var(--ink); }
 .pbox.sib > .todo-i { right: 3px; }
 .pbox.sib .nm { padding-right: 11px; }
+
+/* the loudspeaker is a button: it plays the recording, and stops it on a second click */
+svg.snd[data-play] { cursor: pointer; pointer-events: auto; }
+svg.snd[data-play]:hover { color: var(--ink); }
+svg.snd.on { color: var(--verm); }
