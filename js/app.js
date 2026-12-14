@@ -69,7 +69,9 @@
     return html.split(/(<[^>]+>)/).map(function (seg) {
       if (seg.charAt(0) === '<') { if (/^<a[\s>]/i.test(seg)) inA++; else if (/^<\/a>/i.test(seg)) inA = Math.max(0, inA - 1); return seg; }
       if (inA) return seg;
-      return seg.replace(ix.re, function (m, pre, name) { var pid = ix.map[name.replace(/&#39;/g, "'").replace(/&amp;/g, '&')] || ix.map[name]; return pid ? pre + '<a class="nm-link" href="' + href({ tab: 'person', p: pid }) + '">' + name + '</a>' : m; });
+      return seg.replace(ix.re, function (m, pre, name) { var pid = ix.map[name.replace(/&#39;/g, "'").replace(/&amp;/g, '&')] || ix.map[name]; if (!pid) return m;
+        var shown = name.indexOf(' ') < 0 ? esc(name + ' ' + P[pid].name.split(/\s+/).pop()) : name;      // a first name alone is shown with the surname
+        return pre + '<a class="nm-link" href="' + href({ tab: 'person', p: pid }) + '">' + shown + '</a>'; });
     }).join('');
   }
   // Religion: what the record states, else what a baptism shows. A baptism in a parish church is given as
@@ -152,9 +154,10 @@
     row('Religion', faithHTML(id));
     row('Married', sp.map(function (x) { return link(x); }).join(', '));
     row('Children', kids.length ? kids.length + ': ' + kids.map(function (x) { return link(x, shortName(x, id)); }).join(', ') : '');
-    return avatar(id, 'hc-photo') + '<div class="hc-name ' + sexClass(id) + '">' + esc(p.name) + '</div>' + (rel ? '<div class="hc-rel">' + esc(relPhrase(id)) + '</div>' : '') +
-      (p.notable ? '<div class="hc-notable">' + mark(p.notable) + ' ' + esc(p.notable) + '</div>' : '') + '<dl>' + rows + '</dl>' + (p.src || []).filter(function (s) { return S[s] && S[s].audio && S[s].who === id; }).map(function (s) {
-        return '<div class="hc-rec"><span class="hc-rec-hint">A recording of ' + esc(first(id)) + ' is held. Click the <b class="todo-i">i</b> to listen.</span>' + player(s) + '</div>'; }).join('') + (todos(id).length ? '<div class="hc-todo"><b class="todo-i">i</b> To look up<ul>' + todos(id).slice(0, 3).map(function (x) { return '<li>' + linkNames(esc(x.length > 230 ? x.slice(0, 228) + '…' : x), id) + '</li>'; }).join('') + '</ul>' + (todos(id).length > 3 ? '<span class="dim">and ' + (todos(id).length - 3) + ' more on the person page</span>' : '') + '</div>' : '') + '<div class="hc-foot">' + standingChip(id) + '<span class="dim">' + (p.facts || []).length + ' facts</span></div>';
+    var rec = (p.src || []).filter(function (s) { return S[s] && S[s].audio && S[s].who === id; })[0];
+    return '<div class="hc-side">' + avatar(id, 'hc-photo') + (rec ? '<button class="hc-play" data-play="' + esc(rec) + '" title="Play the recording of ' + esc(first(id)) + '" aria-label="Play the recording">▶</button><span class="hc-time"></span>' : '') + '</div>' +
+      '<div class="hc-name ' + sexClass(id) + '">' + esc(p.name) + '</div>' + (rel ? '<div class="hc-rel">' + esc(relPhrase(id)) + '</div>' : '') +
+      (p.notable ? '<div class="hc-notable">' + mark(p.notable) + ' ' + esc(p.notable) + '</div>' : '') + '<dl>' + rows + '</dl>' + (todos(id).length ? '<div class="hc-todo"><b class="todo-i">i</b> To look up<ul>' + todos(id).slice(0, 3).map(function (x) { return '<li>' + linkNames(esc(x.length > 230 ? x.slice(0, 228) + '…' : x), id) + '</li>'; }).join('') + '</ul>' + (todos(id).length > 3 ? '<span class="dim">and ' + (todos(id).length - 3) + ' more on the person page</span>' : '') + '</div>' : '') + '<div class="hc-foot">' + standingChip(id) + '<span class="dim">' + (p.facts || []).length + ' facts</span></div>';
   }
   // a person's picture, or a blank head and shoulders in the colour of their sex where there is none
   function avatar(id, cls) {
@@ -422,6 +425,45 @@
       })
       .catch(function () { b.disabled = false; b.textContent = 'Could not open the recording. Try again'; });
   });
+  // The play button in a person's card. One recording plays at a time; on the shared page it is fetched and opened first.
+  var sound = null, soundUrls = {};
+  function soundUrl(s) {
+    if (soundUrls[s]) return Promise.resolve(soundUrls[s]);
+    if (!/\.enc$/.test(S[s].audio)) return Promise.resolve(soundUrls[s] = S[s].audio);
+    var pass = null;
+    try { pass = sessionStorage.getItem('kin.pass'); } catch (err) { /* none kept */ }
+    if (!pass) return Promise.reject(new Error('locked'));
+    return fetch(S[s].audio).then(function (r) { if (!r.ok) throw new Error('missing'); return r.arrayBuffer(); })
+      .then(function (buf) { return unlock(buf, pass); })
+      .then(function (plain) { return (soundUrls[s] = URL.createObjectURL(new Blob([plain], { type: S[s].audioType || 'audio/mpeg' }))); });
+  }
+  function clock(n) { n = Math.floor(n || 0); return Math.floor(n / 60) + ':' + ('0' + n % 60).slice(-2); }
+  function soundShow() {
+    var b = document.querySelector('.hc-play'), tm = document.querySelector('.hc-time');
+    if (!b) return;
+    var mine = sound && sound.sid === b.getAttribute('data-play');
+    b.textContent = mine && sound.loading ? '…' : mine && !sound.audio.paused ? '❚❚' : '▶';
+    if (tm) tm.textContent = mine && sound.audio && (sound.audio.currentTime || !sound.audio.paused) ? clock(sound.audio.currentTime) + ' / ' + clock(sound.audio.duration) : '';
+  }
+  function soundStop() { if (sound && sound.audio) sound.audio.pause(); }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-play]');
+    if (!b) return;
+    e.preventDefault();
+    var s = b.getAttribute('data-play');
+    if (!S[s]) return;
+    if (sound && sound.sid === s && sound.audio) { if (sound.audio.paused) sound.audio.play(); else sound.audio.pause(); return soundShow(); }
+    soundStop();
+    var mine = sound = { sid: s, loading: true, audio: null };
+    soundShow();
+    soundUrl(s).then(function (url) {
+      if (sound !== mine) return;
+      var a = mine.audio = new Audio(url);
+      mine.loading = false;
+      ['play', 'pause', 'timeupdate', 'ended', 'loadedmetadata'].forEach(function (ev) { a.addEventListener(ev, soundShow); });
+      return a.play();
+    }).catch(function () { if (sound === mine) sound = null; b.textContent = '▶'; b.title = 'Could not open the recording. Reload the page and try again'; });
+  });
   function showDoc(s) {
     var v = document.createElement('div');
     v.className = 'docview';
@@ -671,7 +713,7 @@
   card.className = 'hovercard'; card.hidden = true;
   document.body.appendChild(card);
   function hideCard() { if (pinned) return; card.hidden = true; cardFor = null; }
-  function unpin() { pinned = false; card.classList.remove('pinned'); hideCard(); card.innerHTML = ''; }      // emptied, so a recording stops
+  function unpin() { pinned = false; card.classList.remove('pinned'); hideCard(); soundStop(); }
   main.addEventListener('mouseover', function (e) {
     if (pinned) return;
     var t = e.target.closest ? e.target.closest('[data-card]') : null;
@@ -682,6 +724,7 @@
   function showCard(t) {
     cardFor = t;
     card.innerHTML = cardHTML(t.dataset.card);
+    soundShow();
     card.hidden = false;
     var r = t.getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight;
     var x = r.right + 8, y = r.top;

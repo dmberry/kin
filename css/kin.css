@@ -288,14 +288,13 @@ svg.star.cap path.line { fill: none; stroke: currentColor; stroke-width: 1.2; st
 .hovercard.pinned { pointer-events: auto; border-color: var(--ink); max-height: calc(100vh - 16px); overflow: auto; }
 .pbox > .todo-i { cursor: pointer; }
 
-/* a recording in a person's card: a hint while hovering, the player once the card is held open */
-.hc-rec { margin: 2px 0 7px; padding-top: 6px; border-top: 1px solid var(--rule); }
-.hc-rec audio { width: 100%; height: 30px; display: none; }
-.hc-rec .btn { display: none; }
-.hc-rec-hint { font: 500 10.5px var(--sans); color: var(--grey); }
-.hovercard.pinned .hc-rec audio { display: block; }
-.hovercard.pinned .hc-rec .btn { display: inline-block; }
-.hovercard.pinned .hc-rec-hint { display: none; }
+/* the card's right-hand column: the photo, and under it the play button where a recording is held */
+.hc-side { float: right; width: 56px; margin: 0 0 6px 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.hc-side .thumb.hc-photo { float: none; margin: 0; }
+.hc-play { width: 24px; height: 24px; padding: 0 0 0 1px; border: 1px solid var(--grey); border-radius: 50%; background: var(--bg); color: var(--ink); font: 600 9px/1 var(--sans); cursor: pointer; opacity: 0.55; }
+.hovercard.pinned .hc-play { opacity: 1; border-color: var(--ink); }
+.hovercard.pinned .hc-play:hover { background: var(--ink); color: var(--bg); }
+.hc-time { font: 500 9px var(--sans); color: var(--grey); white-space: nowrap; min-height: 10px; }
 
 /* a relative's name inside running text */
 a.nm-link { color: inherit; text-decoration: underline; text-decoration-color: var(--ultra); text-decoration-thickness: 1px; text-underline-offset: 2px; }
