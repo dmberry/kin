@@ -263,3 +263,7 @@ svg.star.cap path.line { fill: none; stroke: currentColor; stroke-width: 1.2; st
 .docview.zoom figure { max-width: none; }
 .docview.zoom img { max-width: none; max-height: none; cursor: zoom-out; }
 .docview figcaption { color: #eee; font-size: 12px; padding: 8px 2px; }
+
+/* recordings on a person's page */
+.rec { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 6px 0 10px; font-size: 13px; }
+.rec audio { height: 34px; max-width: 100%; }

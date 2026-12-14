@@ -337,10 +337,33 @@
   // The documents held for a list of sources: a row of thumbnails, each opening the full image over the page.
   function docsHTML(srcs) {
     var have = srcs.filter(function (s) { return S[s].img; });
-    return have.length ? '<h3>Documents</h3><div class="docs">' + have.map(function (s) {
+    var heard = srcs.filter(function (s) { return S[s].audio; });
+    var sound = heard.length ? '<h3>Recordings</h3>' + heard.map(function (s) {
+      return '<div class="rec"><div>' + esc(S[s].title) + '</div>' + (/\.enc$/.test(S[s].audio)
+        ? '<button class="btn" data-audio="' + esc(s) + '">Listen' + (S[s].audioMB ? ' (' + S[s].audioMB + ' MB)' : '') + '</button>'
+        : '<audio controls preload="none" src="' + esc(S[s].audio) + '"></audio>') + '</div>';
+    }).join('') : '';
+    return sound + (have.length ? '<h3>Documents</h3><div class="docs">' + have.map(function (s) {
       return '<a class="doc" href="#" data-doc="' + esc(s) + '" title="' + esc(S[s].title) + '"><img src="' + esc(S[s].img) + '" alt="" loading="lazy"><span>' + esc(S[s].title) + '</span></a>';
-    }).join('') + '</div>' : '';
+    }).join('') + '</div>' : '');
   }
+  // On the shared page a recording is its own locked file, fetched and opened only when asked for.
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-audio]');
+    if (!b || b.disabled) return;
+    var s = S[b.getAttribute('data-audio')], pass = null;
+    try { pass = sessionStorage.getItem('kin.pass'); } catch (err) { /* none kept */ }
+    if (!s || !pass) { b.textContent = 'Reload the page and type the passphrase again to listen'; return; }
+    b.disabled = true; b.textContent = 'Fetching…';
+    fetch(s.audio).then(function (r) { if (!r.ok) throw new Error('missing'); return r.arrayBuffer(); })
+      .then(function (buf) { b.textContent = 'Opening…'; return unlock(buf, pass); })
+      .then(function (plain) {
+        var a = document.createElement('audio');
+        a.controls = true; a.src = URL.createObjectURL(new Blob([plain], { type: s.audioType || 'audio/mpeg' }));
+        b.replaceWith(a); a.play().catch(function () { /* the visitor presses play */ });
+      })
+      .catch(function () { b.disabled = false; b.textContent = 'Could not open the recording. Try again'; });
+  });
   function showDoc(s) {
     var v = document.createElement('div');
     v.className = 'docview';
@@ -584,12 +607,15 @@
   // On this computer, data/family.js has set window.KIN_DATA. On the web there is no such file:
   // family.enc holds the same data encrypted (tools/publish.js), opened here with a passphrase.
   function chrome(on) { ['tabs', 'toolbar', 'find', 'me'].forEach(function (id) { document.getElementById(id).hidden = !on; }); }
-  async function decrypt(buf, pass) {
+  async function unlock(buf, pass) {
     var b = new Uint8Array(buf), dv = new DataView(buf);
     if (String.fromCharCode(b[0], b[1], b[2], b[3]) !== 'KIN1') throw new Error('format');
     var material = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass.trim().normalize('NFKC')), 'PBKDF2', false, ['deriveKey']);
     var key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b.slice(8, 24), iterations: dv.getUint32(4), hash: 'SHA-256' }, material, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
-    var plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(24, 36) }, key, b.slice(36));
+    return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(24, 36) }, key, b.slice(36));
+  }
+  async function decrypt(buf, pass) {
+    var plain = await unlock(buf, pass);
     var text = await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
     return JSON.parse(text);
   }
