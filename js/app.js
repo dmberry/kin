@@ -88,7 +88,13 @@
     return p.living ? null : { text: 'not known', how: '', none: true };
   }
   function faithHTML(id) { var f = faith(id); return !f ? '' : f.none ? '<span class="dim">not known</span>' : esc(f.text) + (f.how ? ' <span class="dim small">' + f.how + '</span>' : ''); }
-  function linkLife(id) { var l = life(id); return link(id) + (l ? ' <span class="dim small">' + l + '</span>' : ''); }
+  // A person with a recording of their own carries a small loudspeaker wherever their name stands in a list or a box.
+  function audioOf(id) { return (P[id].src || []).filter(function (s) { return S[s] && S[s].audio && S[s].who === id; })[0] || null; }
+  function sndIcon(id) {
+    return !P[id] || !audioOf(id) ? '' : '<svg class="snd" viewBox="0 0 16 16" width="12" height="12"><title>A recording of ' + esc(first(id)) + ' is held</title>' +
+      '<path d="M2 6h2.500L8 3v10L4.500 10H2z"/><path class="line" d="M10.300 5.700a3.200 3.200 0 0 1 0 4.600M12.200 3.900a6 6 0 0 1 0 8.200"/></svg>';
+  }
+  function linkLife(id) { var l = life(id); return link(id) + sndIcon(id) + (l ? ' <span class="dim small">' + l + '</span>' : ''); }
   function scope() { return K.side(ROOT, st.side); }
   function inScope(id) { var s = scope(); return !s || s.has(id); }
   function sideWord() { return st.side === 'father' ? "father's side" : st.side === 'mother' ? "mother's side" : 'both sides'; }
@@ -130,12 +136,14 @@
   }
 
   // ---------- boxes (pedigree and family strips) ----------
+  // The (i) on a box: hovering it shows the person's card, a click holds the card open. Stronger where something is still to look up.
+  function infoMark(id) { var n = todos(id).length; return '<b class="todo-i' + (n ? ' has' : '') + '" title="About ' + esc(first(id)) + (n ? ': ' + n + ' to look up' : '') + '">i</b>'; }
   function box(id, cls, style) {
     var p = P[id], o = occ(id), meta = [life(id), town(p.bp)].filter(Boolean).join(' · ');
     var thumb = avatar(id);
-    var marks = (todos(id).length ? 1 : 0) + (p.notable ? 1 : 0);     // room at the top right for the marks
+    var snd = sndIcon(id), marks = 1 + (p.notable ? 1 : 0) + (snd ? 1 : 0);     // room at the top right: the (i) on every box, then the other marks
     return '<a class="pbox ' + sexClass(id) + ' ' + (K.standing(id) === 'trees' ? 'trees ' : '') + (marks ? 'm' + marks + ' ' : '') + (cls || '') + '" style="' + (style || '') + '" href="' + href({ p: id }) + '" data-card="' + esc(id) + '">' +
-      thumb + (todos(id).length ? '<b class="todo-i" title="Something to look up">i</b>' : '') + (p.notable ? mark(p.notable, true) : '') + '<span class="txt"><span class="nm">' + esc(p.name) + '</span>' + (o ? '<span class="oc">' + esc(o.toLowerCase()) + '</span>' : child(id) ? '' : '<span class="oc unk">job: unknown</span>') + '<span class="dt">' + esc(meta) + '</span></span></a>';
+      thumb + infoMark(id) + (p.notable ? mark(p.notable, true) : '') + (snd ? snd.replace('class="snd"', 'class="snd at' + (1 + (p.notable ? 1 : 0)) + '"') : '') + '<span class="txt"><span class="nm">' + esc(p.name) + '</span>' + (o ? '<span class="oc">' + esc(o.toLowerCase()) + '</span>' : child(id) ? '' : '<span class="oc unk">job: unknown</span>') + '<span class="dt">' + esc(meta) + '</span></span></a>';
   }
   var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   function longDate(s) {
@@ -154,7 +162,7 @@
     row('Religion', faithHTML(id));
     row('Married', sp.map(function (x) { return link(x); }).join(', '));
     row('Children', kids.length ? kids.length + ': ' + kids.map(function (x) { return link(x, shortName(x, id)); }).join(', ') : '');
-    var rec = (p.src || []).filter(function (s) { return S[s] && S[s].audio && S[s].who === id; })[0];
+    var rec = audioOf(id);
     return '<div class="hc-side">' + avatar(id, 'hc-photo') + (rec ? '<button class="hc-play" data-play="' + esc(rec) + '" title="Play the recording of ' + esc(first(id)) + '" aria-label="Play the recording">▶</button><span class="hc-time"></span>' : '') + '</div>' +
       '<div class="hc-name ' + sexClass(id) + '">' + esc(p.name) + '</div>' + (rel ? '<div class="hc-rel">' + esc(relPhrase(id)) + '</div>' : '') +
       (p.notable ? '<div class="hc-notable">' + mark(p.notable) + ' ' + esc(p.notable) + '</div>' : '') + '<dl>' + rows + '</dl>' + (todos(id).length ? '<div class="hc-todo"><b class="todo-i">i</b> To look up<ul>' + todos(id).slice(0, 3).map(function (x) { return '<li>' + linkNames(esc(x.length > 230 ? x.slice(0, 228) + '…' : x), id) + '</li>'; }).join('') + '</ul>' + (todos(id).length > 3 ? '<span class="dim">and ' + (todos(id).length - 3) + ' more on the person page</span>' : '') + '</div>' : '') + '<div class="hc-foot">' + standingChip(id) + '<span class="dim">' + (p.facts || []).length + ' facts</span></div>';
@@ -339,7 +347,7 @@
       n.sibs.forEach(function (sid, i) {
         var sy = n.y + BH / 2 + 4 + i * (SH + 3);
         html += '<a class="pbox sib ' + sexClass(sid) + '" style="left:' + (x + 8) + 'px;top:' + sy + 'px;width:' + (W - 8) + 'px;height:' + SH + 'px" href="' + href({ p: sid }) + '" data-card="' + esc(sid) + '">' +
-          avatar(sid) + '<span class="nm">' + esc(shortName(sid, n.id)) + '</span><span class="dt">' + esc(yr(P[sid].b)) + '</span></a>';
+          avatar(sid) + infoMark(sid) + '<span class="nm">' + esc(shortName(sid, n.id)) + '</span><span class="dt">' + esc(yr(P[sid].b)) + '</span></a>';
       });
       if (n.sibs.length) paths += '<path class="sibline" d="M' + (x + 3) + ' ' + (n.y + BH / 2) + ' V' + (n.y + BH / 2 + 4 + (n.sibs.length - 1) * (SH + 3) + SH / 2) + '"/>';
       (n.up || []).forEach(function (u) { paths += '<path' + (u.maybe ? ' class="maybe"' : '') + ' d="M' + (x + W) + ' ' + n.y + ' H' + (x + W + GAP / 2) + ' V' + u.y + ' H' + (x + W + GAP) + '"/>'; });
@@ -360,7 +368,7 @@
       '<div class="ped-wrap"><div class="ped' + (W < 135 ? ' narrow' : '') + '" style="width:' + Math.max(width, right) + 'px;height:' + height + 'px"><svg width="' + Math.max(width, right) + '" height="' + height + '">' + paths + '</svg>' + html + '</div></div>' +
       '<div class="legend"><span><i style="background:var(--male-soft);border-left:3px solid var(--male)"></i>male</span><span><i style="background:var(--female-soft);border-left:3px solid var(--female)"></i>female</span>' +
       '<span><i style="border-bottom:3px solid var(--maple)"></i>cites only family trees</span>' +
-      '<span><i style="border-right:3px solid var(--ultra)"></i>line continues, click to follow</span><span><i style="border-right:3px dotted var(--verm)"></i>line stops here</span><span><i style="border:1px dashed var(--grey)"></i>possible parent, not proved</span><span><b class="fold-key">−</b> hide a branch, <b class="fold-key">+</b> bring it back</span><span><b class="todo-i">i</b> something to look up</span>' +
+      '<span><i style="border-right:3px solid var(--ultra)"></i>line continues, click to follow</span><span><i style="border-right:3px dotted var(--verm)"></i>line stops here</span><span><i style="border:1px dashed var(--grey)"></i>possible parent, not proved</span><span><b class="fold-key">−</b> hide a branch, <b class="fold-key">+</b> bring it back</span><span><b class="todo-i">i</b> hover for details, click to hold them open</span>' +
       (st.sibs ? '<span><i style="opacity:0.6"></i>brother or sister</span>' : '') + '</div>';
   };
 
@@ -516,7 +524,7 @@
     var srcs = (p.src || []).filter(function (s) { return S[s]; });
     var path = id !== ROOT ? K.path(ROOT, id) : null;
     return '<div class="person-head">' + avatar(id, 'big') +
-      '<div class="ph-main"><h2>' + grade(p.grade) + esc(p.name) + ' <span class="ph-life">' + esc(life(id)) + '</span></h2>' +
+      '<div class="ph-main"><h2>' + grade(p.grade) + esc(p.name) + sndIcon(id) + ' <span class="ph-life">' + esc(life(id)) + '</span></h2>' +
       '<div class="ph-chips">' + (rel ? '<span class="chip rel">' + esc(KNOWN ? rel : relPhrase(id)) + '</span>' : '') + (p.notable ? '<span class="chip notable">' + mark(p.notable) + ' ' + esc(p.notable) + '</span>' : '') + (p.living ? '<span class="chip">living</span>' : '') + standingChip(id) + '</div></div>' +
       '<div class="ph-tools">' + '<a class="btn" href="' + href({ tab: 'pedigree' }) + '">Tree</a><a class="btn" href="' + href({ tab: 'fan' }) + '">Fan</a>' + meButton(id) + '</div></div>' +
       '<div class="pp-top"><dl class="kin">' +
@@ -716,7 +724,7 @@
   function unpin() { pinned = false; card.classList.remove('pinned'); hideCard(); soundStop(); }
   main.addEventListener('mouseover', function (e) {
     if (pinned) return;
-    var t = e.target.closest ? e.target.closest('[data-card]') : null;
+    var i = e.target.closest ? e.target.closest('.todo-i') : null, t = i ? i.closest('[data-card]') : null;      // only the (i) brings the card up
     if (!t) return hideCard();
     if (t === cardFor) return;
     showCard(t);
