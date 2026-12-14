@@ -241,3 +241,25 @@ svg.star.cap path.line { fill: none; stroke: currentColor; stroke-width: 1.2; st
 .pbox.sib > svg.star { top: 4px; }
 .pbox.m1 .nm { padding-right: 11px; }
 .pbox.m2 .nm { padding-right: 25px; }
+
+/* what is known of a surname */
+.name-def { max-width: 78ch; font-size: 13px; color: var(--grey); margin: 2px 0 10px; padding-left: 9px; border-left: 2px solid var(--maple); }
+.name-def b { font: 400 14px var(--head); color: var(--ink); margin-right: 3px; }
+.name-entry { max-width: 86ch; margin: 6px 0 22px; padding: 2px 0 2px 14px; border-left: 3px solid var(--maple); }
+.name-entry h3 { font-size: 22px; margin: 0 0 4px; }
+.name-entry ul { margin: 2px 0 6px; padding-left: 18px; }
+.name-entry li { margin-bottom: 5px; }
+.chip.has-def { font-weight: 700; color: var(--ink); border-color: var(--maple); background: var(--maple-soft); }
+
+/* documents: thumbnails on a person's page, the full image over the page */
+.docs { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 4px; }
+.doc { width: 150px; text-decoration: none; color: inherit; font-size: 11px; line-height: 1.3; }
+.doc img { display: block; width: 150px; height: 100px; object-fit: cover; object-position: top left; border: 1px solid var(--rule, #d8d4cc); border-radius: 3px; background: #fff; }
+.doc span { display: block; margin-top: 3px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.doc:hover img { border-color: currentColor; }
+.docview { position: fixed; inset: 0; z-index: 50; background: rgba(20, 18, 15, .88); overflow: auto; padding: 16px; cursor: zoom-out; }
+.docview figure { margin: 0 auto; width: fit-content; max-width: 100%; }
+.docview img { display: block; max-width: 100%; max-height: calc(100vh - 70px); background: #fff; cursor: zoom-in; }
+.docview.zoom figure { max-width: none; }
+.docview.zoom img { max-width: none; max-height: none; cursor: zoom-out; }
+.docview figcaption { color: #eee; font-size: 12px; padding: 8px 2px; }

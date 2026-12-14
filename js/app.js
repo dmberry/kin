@@ -141,6 +141,22 @@
     }
     return '<b class="star"' + t + '>★</b>';
   }
+  // What is known of a surname (family/surnames.json): the short form for a person's page, the full entry for the Surnames tab
+  var NAMES = D.surnames || {};
+  function nameLine(id) {
+    var n = P[id].surname, d = n && NAMES[n];
+    return d ? '<p class="name-def"><b>' + esc(n) + '</b> ' + esc(d.summary) + ' <a href="' + href({ tab: 'surnames' }) + '">More on the name</a></p>' : '';
+  }
+  function nameEntry(n) {
+    var d = NAMES[n];
+    function src(x) { return '<span class="dim small"> ' + esc(x.source) + (x.seen ? '; ' + esc(x.seen) : '') + '.</span>'; }
+    return '<section class="name-entry"><h3>' + esc(n) + (d.variants && d.variants.length ? ' <span class="dim small">also ' + esc(d.variants.join(', ')) + '</span>' : '') + '</h3>' +
+      '<p>' + esc(d.summary) + '</p>' +
+      (d.says && d.says.length ? '<h4>What the dictionaries say</h4><ul>' + d.says.map(function (x) { return '<li>' + esc(x.text) + src(x) + '</li>'; }).join('') + '</ul>' : '') +
+      (d.where ? '<h4>Where the name was found</h4><ul><li>' + esc(d.where.text) + src(d.where) + '</li></ul>' : '') +
+      (d.locally && d.locally.length ? '<h4>Near the family\'s villages</h4><ul>' + d.locally.map(function (x) { return '<li>' + placed(x.text) + src(x) + '</li>'; }).join('') + '</ul>' : '') +
+      (d.family ? '<h4>In this tree</h4><p>' + placed(d.family) + '</p>' : '') + '</section>';
+  }
   function sexClass(id) { var x = (P[id].sex || '')[0]; return x === 'M' ? 'sx-m' : x === 'F' ? 'sx-f' : ''; }
   function shortName(id, beside) {      // given names only, where the surname is the same as the person's beside them
     var p = P[id], sn = p.surname || '';
@@ -318,6 +334,26 @@
       '<div class="legend"><span><i style="background:var(--ultra-soft)"></i>cites at least one record set</span><span><i style="background:var(--maple-soft)"></i>every citation is to a family tree</span><span><i style="border-style:dashed"></i>not in the tree</span></div>';
   };
 
+  // The documents held for a list of sources: a row of thumbnails, each opening the full image over the page.
+  function docsHTML(srcs) {
+    var have = srcs.filter(function (s) { return S[s].img; });
+    return have.length ? '<h3>Documents</h3><div class="docs">' + have.map(function (s) {
+      return '<a class="doc" href="#" data-doc="' + esc(s) + '" title="' + esc(S[s].title) + '"><img src="' + esc(S[s].img) + '" alt="" loading="lazy"><span>' + esc(S[s].title) + '</span></a>';
+    }).join('') + '</div>' : '';
+  }
+  function showDoc(s) {
+    var v = document.createElement('div');
+    v.className = 'docview';
+    v.innerHTML = '<figure><img src="' + esc(S[s].img) + '" alt=""><figcaption>' + esc(s) + ' · ' + esc(S[s].title) + '<span class="dim"> · click to zoom, Esc or the edge to close</span></figcaption></figure>';
+    v.addEventListener('click', function (e) { if (e.target.tagName === 'IMG') v.classList.toggle('zoom'); else v.remove(); });
+    document.body.appendChild(v);
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('[data-doc]');
+    if (a && S[a.getAttribute('data-doc')]) { e.preventDefault(); showDoc(a.getAttribute('data-doc')); }
+  });
+  document.addEventListener('keydown', function (e) { var v = document.querySelector('.docview'); if (v && e.key === 'Escape') v.remove(); });
+
   V.person = function () {
     var id = st.p, p = P[id], rel = relTo(id), o = occ(id);
     function row(label, list) { return list.length ? '<dt>' + label + '</dt><dd>' + list.map(linkLife).join(', ') + '</dd>' : ''; }
@@ -332,10 +368,11 @@
       '<div class="tools">' + meButton(id) + '<a class="btn" href="' + href({ tab: 'pedigree' }) + '">Tree</a><a class="btn" href="' + href({ tab: 'fan' }) + '">Fan</a>' + (o ? '<span>' + esc(o) + '</span>' : '') + '<span class="dim">' + esc(id) + '</span></div>' +
       '<dl class="kin">' + row(p.fg === 'H' ? 'Father, possibly' : 'Father', p.f && P[p.f] ? [p.f] : []) + row('Or father', cands(p.fc)) +
       row(p.mg === 'H' ? 'Mother, possibly' : 'Mother', p.m && P[p.m] ? [p.m] : []) + row('Or mother', cands(p.mc)) + row('Married', K.spouses(id)) + row('Children', K.children(id)) + row('Siblings', K.siblings(id)) + '</dl>' +
-      (path && path.length > 2 ? '<h4>From ' + (KNOWN ? 'you' : esc(first(ROOT))) + '</h4>' + pathHTML(path) : '') +
+      nameLine(id) + (path && path.length > 2 ? '<h4>From ' + (KNOWN ? 'you' : esc(first(ROOT))) + '</h4>' + pathHTML(path) : '') +
       (mine.length ? '<h4>Checks</h4>' + mine.map(function (c) { return '<p><span class="chip ' + c.level + '">' + esc(c.kind) + '</span> ' + esc(c.text) + '</p>'; }).join('') : '') +
       '<h3>Facts</h3>' + ((p.facts || []).length ? '<table><thead><tr><th>Fact</th><th>Value</th><th>Source</th><th>Where found</th></tr></thead><tbody>' +
         p.facts.map(function (f) { return '<tr><td style="white-space:nowrap">' + grade(f[2]) + esc(f[0]) + '</td><td>' + placed(f[1]) + '</td><td class="small">' + f[3].map(function (s) { return S[s] ? '<span title="' + esc(s) + '">' + esc(S[s].title) + '</span>' : esc(s); }).join('; ') + '</td><td class="dim small">' + esc(f[4]) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="dim">None recorded.</p>') +
+      docsHTML(srcs) +
       (houses.length ? '<h3>Households</h3><table><tbody>' + houses.map(houseRow).join('') + '</tbody></table>' : '') +
       (p.story ? '<h3>Story</h3>' + md(p.story) : '') +
       (p.findings ? '<h3>Findings</h3><div class="findings">' + md(p.findings) + '</div>' : '') +
@@ -407,15 +444,18 @@
 
   V.surnames = function () {
     var list = K.ids.filter(inScope).filter(function (id) { return !st.direct || rootAnc.has(id); });
-    return '<h2>Surnames</h2><div class="tools"><label><input type="checkbox" id="direct"' + (st.direct ? ' checked' : '') + '> Direct ancestors only</label><span>' + sideWord() + '</span></div><div class="chips">' +
-      K.surnames(list).map(function (s) { return '<a class="chip" href="' + href({ tab: 'people' }) + '" data-q="' + esc(s.name) + '">' + esc(s.name) + ' ' + s.ids.length + '</a>'; }).join('') + '</div>';
+    var counts = K.surnames(list), have = Object.keys(NAMES).sort();
+    return '<h2>Surnames</h2>' +
+      (have.length ? have.map(nameEntry).join('') : '') +
+      '<h3>Every surname in the tree</h3><div class="tools"><label><input type="checkbox" id="direct"' + (st.direct ? ' checked' : '') + '> Direct ancestors only</label><span>' + sideWord() + '. A name in bold has an entry above.</span></div><div class="chips">' +
+      counts.map(function (c) { return '<a class="chip' + (NAMES[c.name] ? ' has-def' : '') + '" href="' + href({ tab: 'people' }) + '" data-q="' + esc(c.name) + '">' + esc(c.name) + ' ' + c.ids.length + '</a>'; }).join('') + '</div>';
   };
 
   V.sources = function () {
     var ids = Object.keys(S).sort(function (a, b) { return (S[b].n || 0) - (S[a].n || 0); });
     return '<h2>Sources</h2><p class="lede">What the trees cite. A family tree as a source is another person\'s compilation.</p>' +
       '<table><thead><tr><th>Id</th><th>Title</th><th>Kind</th><th class="num">People</th><th>Repository</th></tr></thead><tbody>' + ids.map(function (s) {
-        return '<tr><td class="dim">' + esc(s) + '</td><td>' + (S[s].url ? '<a href="' + esc(S[s].url) + '" target="_blank" rel="noopener noreferrer">' + esc(S[s].title) + '</a>' : esc(S[s].title)) + '</td><td>' + (K.isTree(s) ? '<span class="chip trees">tree</span>' : '<span class="chip record">' + esc(S[s].type || 'record') + '</span>') + '</td><td class="num">' + (S[s].n || '') + '</td><td class="dim small">' + esc(S[s].repository || '') + '</td></tr>';
+        return '<tr><td class="dim">' + esc(s) + '</td><td>' + (S[s].url ? '<a href="' + esc(S[s].url) + '" target="_blank" rel="noopener noreferrer">' + esc(S[s].title) + '</a>' : esc(S[s].title)) + (S[s].img ? ' <a class="chip record" href="#" data-doc="' + esc(s) + '">image</a>' : '') + '</td><td>' + (K.isTree(s) ? '<span class="chip trees">tree</span>' : '<span class="chip record">' + esc(S[s].type || 'record') + '</span>') + '</td><td class="num">' + (S[s].n || '') + '</td><td class="dim small">' + esc(S[s].repository || '') + '</td></tr>';
       }).join('') + '</tbody></table>';
   };
 
