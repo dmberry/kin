@@ -359,3 +359,9 @@ figure.photo img { min-height: 120px; background: var(--surface); }
 figure.photo img[src] { min-height: 0; }
 .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px 16px; align-items: start; }
 .gallery figure.photo { width: auto; }
+
+/* the analysers above the player's controls, after the Abliterator site's scope deck: a dark panel with scan lines */
+.pl-deck { position: relative; display: grid; grid-template-columns: 1fr 1fr; margin: -1px -3px 8px; border: 1px solid #23262e; border-radius: 6px; overflow: hidden; background: #0a0c11; }
+.pl-deck::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1; background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px); }
+.pl-deck canvas { display: block; width: 100%; height: 58px; }
+.pl-deck canvas + canvas { border-left: 1px solid rgba(230, 232, 238, 0.10); cursor: pointer; }

@@ -406,7 +406,7 @@
   // and the transcript, where a click on a line goes to that moment.
   function player(s) {
     var src = S[s], lines = src.lines || [];
-    return '<div class="player" data-player="' + esc(s) + '"><div class="pl-row">' +
+    return '<div class="player" data-player="' + esc(s) + '"><div class="pl-deck" title="The sound as it plays: its wave, and its spectrum from 50 Hz to 10 kHz. Click the right-hand panel to switch between bars and a spectrogram"><canvas class="pl-scope" aria-hidden="true"></canvas><canvas class="pl-spec" aria-hidden="true"></canvas></div><div class="pl-row">' +
       '<button class="pl-btn" data-play="' + esc(s) + '" title="Play or pause" aria-label="Play or pause">▶</button>' +
       '<button class="pl-step" data-skip="-10" title="Back 10 seconds">−10s</button><button class="pl-step" data-skip="10" title="Forward 10 seconds">+10s</button><button class="pl-step" data-skip="60" title="Forward a minute">+1m</button>' +
       '<input class="pl-seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Position in the recording">' +
@@ -451,6 +451,7 @@
       a.playbackRate = soundRate;
       mine.loading = false;
       ['play', 'pause', 'timeupdate', 'ended', 'loadedmetadata', 'seeked', 'ratechange'].forEach(function (ev) { a.addEventListener(ev, soundShow); });
+      a.addEventListener('playing', function () { tap(a); deckStart(); });
       return new Promise(function (ok) { if (a.readyState >= 1) ok(a); else a.addEventListener('loadedmetadata', function () { ok(a); }, { once: true }); });
     });
     mine.ready.catch(function () { if (sound === mine) sound = null; soundShow(); });
@@ -483,6 +484,135 @@
       if (now) { now.classList.add('now'); if (pl.querySelector('.pl-script').open && !a.paused) { var top = now.offsetTop - box.offsetTop; if (top < box.scrollTop || top > box.scrollTop + box.clientHeight - 40) box.scrollTop = Math.max(0, top - 40); } }
     });
   }
+  // The analysers beside the player, after the ones on the Abliterator site: a phosphor trace of the wave, and the
+  // spectrum as bars with falling peak marks or, after a click, as a spectrogram scrolling from the right.
+  // They listen to a copy of what the audio element plays (captureStream) where the browser offers one, so the
+  // sound itself never passes through Web Audio; elsewhere the element is routed through the analyser.
+  var actx = null, analyser = null, tbuf = null, fbuf = null, tapped = null, tapNode = null, routed = [], deckOn = false, peaksHold = [], gram = null, gramLut = null;
+  var deckView = 'bars', scopeGain = 1;
+  try { if (localStorage.getItem('kin.deck') === 'gram') deckView = 'gram'; } catch (e) { /* private window */ }
+  var F0 = 50, FR = 200;                        // 50 Hz to 10 kHz on a log axis: the range of a voice
+  function tap(a) {
+    try {
+      if (!actx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        actx = new AC();
+        analyser = actx.createAnalyser(); analyser.fftSize = 2048; analyser.smoothingTimeConstant = 0.72;
+        tbuf = new Float32Array(analyser.fftSize); fbuf = new Float32Array(analyser.frequencyBinCount);
+      }
+      if (actx.state === 'suspended') actx.resume();
+      var cap = a.captureStream || a.mozCaptureStream;
+      if (cap) {
+        var tracks = cap.call(a).getAudioTracks();
+        if (tracks.length && tracks[0] !== tapped) {
+          if (tapNode) try { tapNode.disconnect(); } catch (e) { /* already gone */ }
+          tapped = tracks[0];
+          tapNode = actx.createMediaStreamSource(new MediaStream([tapped]));
+          tapNode.connect(analyser);
+        }
+      } else if (routed.indexOf(a) < 0) {
+        routed.push(a);
+        var src = actx.createMediaElementSource(a);
+        src.connect(analyser); analyser.connect(actx.destination);
+      }
+    } catch (e) { /* no analyser: the panels stay at rest and the sound plays as before */ }
+  }
+  function fitCanvas(cv) {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2), w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    var g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); return { g: g, w: w, h: h };
+  }
+  function lut() {
+    var st = [[0, [7, 9, 12]], [0.3, [32, 30, 92]], [0.55, [123, 47, 190]], [0.78, [227, 164, 60]], [1, [255, 248, 228]]], out = new Uint8ClampedArray(256 * 3);
+    for (var v = 0; v < 256; v++) {
+      var x = v / 255, i = 1; while (i < st.length - 1 && x > st[i][0]) i++;
+      var a = st[i - 1], b = st[i], k = Math.max(0, Math.min(1, (x - a[0]) / (b[0] - a[0])));
+      for (var c = 0; c < 3; c++) out[v * 3 + c] = a[1][c] + k * (b[1][c] - a[1][c]);
+    }
+    return out;
+  }
+  function level(f0, f1) {                      // the loudest bin between two frequencies, as 0 to 1
+    var sr = actx.sampleRate, bins = analyser.frequencyBinCount, k0 = Math.floor(f0 / (sr / 2) * bins), k1 = Math.max(k0 + 1, Math.ceil(f1 / (sr / 2) * bins)), m = -200;
+    for (var k = k0; k < k1 && k < bins; k++) m = Math.max(m, fbuf[k]);
+    return Math.max(0, Math.min(1, (m + 100) / 75));
+  }
+  function deckDraw(t) {
+    var deck = document.querySelector('.pl-deck');
+    if (!deck) return false;
+    var pl = deck.closest('.player'), live = !!(analyser && sound && sound.audio && !sound.audio.paused && pl && sound.sid === pl.getAttribute('data-player'));
+    var AMBER = '#e3a43c', BLUE = '#5b9cf0', DIM = '#5d6472';
+    // the wave
+    var s = fitCanvas(deck.querySelector('.pl-scope')), g = s.g, W = s.w, H = s.h;
+    g.fillStyle = 'rgba(10, 12, 17, ' + (live ? 0.42 : 1) + ')'; g.fillRect(0, 0, W, H);        // a short afterglow while it plays
+    g.strokeStyle = 'rgba(230, 232, 238, 0.10)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, H / 2 + 0.5); g.lineTo(W, H / 2 + 0.5); g.stroke();
+    g.beginPath();
+    if (live) {
+      analyser.getFloatTimeDomainData(tbuf);
+      var n = tbuf.length, start = 0;
+      for (var i = 1; i < n / 2; i++) if (tbuf[i - 1] < 0 && tbuf[i] >= 0) { start = i; break; }      // hold the trace still on a rising edge
+      var span = n / 2, peak = 0.02;
+      for (var j = 0; j < n; j++) peak = Math.max(peak, Math.abs(tbuf[j]));
+      scopeGain += (Math.min(12, 0.8 / peak) - scopeGain) * 0.08;                   // a quiet voice still fills the panel; the gain eases so the trace does not pump
+      for (var x = 0; x <= W; x++) { var v = tbuf[start + Math.floor(x / W * span)] || 0, y = H / 2 - Math.max(-1, Math.min(1, v * scopeGain)) * H * 0.46; if (x) g.lineTo(x, y); else g.moveTo(x, y); }
+    } else {
+      for (var x2 = 0; x2 <= W; x2++) { var y2 = H / 2 + Math.sin(x2 / 9 + t / 500) * 1.2; if (x2) g.lineTo(x2, y2); else g.moveTo(x2, y2); }
+    }
+    g.strokeStyle = AMBER; g.lineWidth = 1.4; g.shadowColor = AMBER; g.shadowBlur = live ? 7 : 2; g.globalAlpha = live ? 1 : 0.45; g.stroke();
+    g.shadowBlur = 0; g.globalAlpha = 1;
+    // the spectrum
+    var cv = deck.querySelector('.pl-spec'), s2 = fitCanvas(cv), h = s2.g, SW = s2.w, SH = s2.h;
+    if (live) analyser.getFloatFrequencyData(fbuf);
+    if (deckView === 'gram') {
+      if (!gramLut) gramLut = lut();
+      var dpr = cv.width / Math.max(1, SW), GW = cv.width, GH = cv.height;
+      if (!gram || gram.width !== GW || gram.height !== GH) { gram = document.createElement('canvas'); gram.width = GW; gram.height = GH; var g0 = gram.getContext('2d'); g0.fillStyle = '#07090c'; g0.fillRect(0, 0, GW, GH); }
+      var gg = gram.getContext('2d');
+      if (live) {
+        var col = Math.max(1, Math.round(dpr));
+        gg.drawImage(gram, -col, 0);
+        var img = gg.createImageData(col, GH);
+        for (var yy = 0; yy < GH; yy++) {
+          var lv = Math.round(level(F0 * Math.pow(FR, 1 - (yy + 1) / GH), F0 * Math.pow(FR, 1 - yy / GH)) * 255);
+          for (var xx = 0; xx < col; xx++) { var o = (yy * col + xx) * 4; img.data[o] = gramLut[lv * 3]; img.data[o + 1] = gramLut[lv * 3 + 1]; img.data[o + 2] = gramLut[lv * 3 + 2]; img.data[o + 3] = 255; }
+        }
+        gg.putImageData(img, GW - col, 0);
+      }
+      h.save(); h.setTransform(1, 0, 0, 1, 0, 0); h.drawImage(gram, 0, 0); h.restore();
+      h.fillStyle = DIM; h.font = '8px ui-monospace, Menlo, monospace';
+      [100, 1000].forEach(function (f) { var y3 = (1 - Math.log(f / F0) / Math.log(FR)) * SH; h.fillRect(0, y3, 7, 1); h.fillText(f >= 1000 ? f / 1000 + 'k' : f, 9, y3 + 3); });
+    } else {
+      h.fillStyle = '#0a0c11'; h.fillRect(0, 0, SW, SH);
+      var nb = Math.max(24, Math.min(56, Math.floor(SW / 6))), bw = SW / nb;
+      for (var b = 0; b < nb; b++) {
+        var l2 = live ? level(F0 * Math.pow(FR, b / nb), F0 * Math.pow(FR, (b + 1) / nb)) : 0.03 + 0.02 * (1 + Math.sin(b * 0.7 + t / 400));
+        peaksHold[b] = Math.max(l2, (peaksHold[b] || 0) - 0.01);
+        var bh = l2 * (SH - 6), grad = h.createLinearGradient(0, SH, 0, SH - Math.max(1, bh));
+        grad.addColorStop(0, BLUE); grad.addColorStop(1, AMBER);
+        h.fillStyle = grad; h.globalAlpha = live ? 0.92 : 0.35; h.fillRect(b * bw + 0.5, SH - bh, Math.max(1, bw - 1.5), bh);
+        h.globalAlpha = 0.9; h.fillStyle = AMBER; h.fillRect(b * bw + 0.5, SH - peaksHold[b] * (SH - 6) - 2, Math.max(1, bw - 1.5), 1.2);
+      }
+      h.globalAlpha = 1; h.fillStyle = DIM; h.font = '8px ui-monospace, Menlo, monospace';
+      [100, 1000].forEach(function (f) { var x3 = Math.log(f / F0) / Math.log(FR) * SW; h.fillRect(x3, 0, 1, 9); h.fillText(f >= 1000 ? f / 1000 + 'k' : f, x3 + 3, 8); });
+    }
+    return live;
+  }
+  function deckStart() {
+    if (deckOn) return;
+    deckOn = true;
+    (function frame(t) {
+      var live = deckDraw(t);
+      if (live || (document.querySelector('.pl-deck') && sound && sound.audio && !sound.audio.paused)) requestAnimationFrame(frame);
+      else { deckOn = false; }
+    })(performance.now());
+  }
+  document.addEventListener('click', function (e) {
+    if (!e.target.matches || !e.target.matches('.pl-spec')) return;
+    deckView = deckView === 'gram' ? 'bars' : 'gram';
+    try { localStorage.setItem('kin.deck', deckView); } catch (err) { /* private window */ }
+    deckDraw(performance.now());
+  });
+  new MutationObserver(function () { if (document.querySelector('.pl-deck canvas') && !deckOn) deckDraw(performance.now()); }).observe(document.body, { childList: true, subtree: true });
   function failed(el) { if (el) el.title = 'Could not open the recording. Reload the page and try again'; }
   document.addEventListener('click', function (e) {
     var el = e.target.closest ? e.target.closest('[data-play], [data-skip], .pl-lines p[data-at]') : null;
