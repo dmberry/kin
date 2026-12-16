@@ -26,7 +26,12 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function yr(s) { var m = /(\d{4})/.exec(String(s || '')); return m ? (/^~/.test(s) ? 'c. ' : '') + m[1] : ''; }
   function life(id) { var p = P[id], b = yr(p.b), d = yr(p.d); return b || d ? (b || '?') + '–' + (d || (p.living ? '' : '?')) : ''; }
-  function town(s) { return String(s || '').split(',')[0].trim(); }
+  // The town of a birthplace for a box or a list: a hospital or a street address is passed over for the town after it.
+  function town(s) {
+    var parts = String(s || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean), i = 0;
+    while (i < parts.length - 1 && /^\d|\b(hospital|infirmary|maternity|nursing home|workhouse|road|street|lane|avenue|close|crescent|terrace)\b/i.test(parts[i])) i++;
+    return parts[i] || '';
+  }
   function occ(id) {
     if (P[id].occ) return P[id].occ;
     var f = (P[id].facts || []).filter(function (x) { return x[0] === 'Occupation'; }).pop();
