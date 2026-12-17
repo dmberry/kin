@@ -18,9 +18,10 @@
   D.root = ROOT; D.known = KNOWN;
   var st = { tab: 'overview', p: START, side: 'all', gens: null, sibs: localStorage.getItem('kin.sibs') === '1', q: '', sort: 'name', dir: 1, direct: false, a: ROOT, b: '', folded: {} };
   var rootAnc = K.ancestors(ROOT), CHECKS = K.checks(), HOUSES = K.households();
-  var TABS = [['overview', 'Overview'], ['pedigree', 'Tree'], ['fan', 'Fan'], ['person', 'Person'], ['people', 'People'],
-    ['relation', 'Relationship'], ['checks', 'Checks'], ['households', 'Households'], ['places', 'Places'], ['burials', 'Burials'], ['photos', 'Photographs'],
-    ['surnames', 'Surnames'], ['sources', 'Sources'], ['research', 'To look up']];
+  // The menu: six sections, and a second row for a section with more than one page. [section, [[tab, label], ...]]
+  var MENU = [['Tree', [['pedigree', 'Tree'], ['fan', 'Fan'], ['relation', 'Relationship']]], ['Person', [['person', 'Person']]],
+    ['People', [['people', 'Everyone'], ['surnames', 'Surnames'], ['households', 'Households']]], ['Places', [['places', 'Places'], ['burials', 'Burials']]],
+    ['Photographs', [['photos', 'Photographs']]], ['Research', [['research', 'To look up'], ['checks', 'Checks'], ['sources', 'Sources'], ['overview', 'Overview']]]];
 
   // ---------- helpers ----------
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -379,30 +380,40 @@
       (st.sibs ? '<span><i style="opacity:0.6"></i>brother or sister</span>' : '') + '</div>';
   };
 
+  function fanFace(id, x, y, r) {
+    var p = P[id], box = 'x="' + (x - r).toFixed(1) + '" y="' + (y - r).toFixed(1) + '" width="' + 2 * r + '" height="' + 2 * r + '"';
+    if (p.photo) return '<g class="face"><image href="' + esc(p.photo) + '" ' + box + ' clip-path="url(#fan-face)" preserveAspectRatio="xMidYMid slice"/><circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + r + '"/></g>';
+    return '<g class="face">' + avatar(id).replace('<svg ', '<svg ' + box + ' ') + '</g>';
+  }
   V.fan = function () {
-    var start = chartStart(), gens = 7, tab = K.ahnentafel(start, gens), cx = 505, cy = 505, r0 = 60, rw = 63, out = '';
+    var start = chartStart(), gens = 7, tab = K.ahnentafel(start, gens), cx = 505, cy = 505, rings = [0, 60, 132, 208, 284, 368, 448, 476, 502], out = '', faces = '';
     function pt(r, a) { return (cx + r * Math.cos(a)).toFixed(1) + ' ' + (cy + r * Math.sin(a)).toFixed(1); }
     for (var n = 2; n < Math.pow(2, gens + 1); n++) {
       var g = Math.floor(Math.log2(n)), i = n - Math.pow(2, g), span = Math.PI / Math.pow(2, g);
-      var a0 = Math.PI + i * span, a1 = a0 + span, ri = r0 + (g - 1) * rw, ro = ri + rw, id = tab[n];
+      var a0 = Math.PI + i * span, a1 = a0 + span, ri = rings[g], ro = rings[g + 1], id = tab[n];
       if (!id && !tab[Math.floor(n / 2)]) continue;
       var d = 'M' + pt(ri, a0) + ' A' + ri + ' ' + ri + ' 0 0 1 ' + pt(ri, a1) + ' L' + pt(ro, a1) + ' A' + ro + ' ' + ro + ' 0 0 0 ' + pt(ro, a0) + ' Z';
       if (!id) { out += '<path class="none" d="' + d + '"><title>' + (n % 2 ? 'Mother' : 'Father') + ' of ' + esc(P[tab[Math.floor(n / 2)]].name) + ': not in the tree</title></path>'; continue; }
       var s = K.standing(id);
       out += '<path class="' + (s === 'none' ? 'nosrc' : s) + '" data-p="' + esc(id) + '" d="' + d + '"><title>' + esc(P[id].name + ' ' + life(id) + (relTo(id) ? ' · ' + relTo(id) : '')) + '</title></path>';
       if (g <= 5) {
-        var am = (a0 + a1) / 2, rm = (ri + ro) / 2, deg = am * 180 / Math.PI, x = cx + rm * Math.cos(am), y = cy + rm * Math.sin(am);
+        // a face sits in the outer part of the segment, upright, with the name inside it; further out, only where a photograph is held
+        var am = (a0 + a1) / 2, deg = am * 180 / Math.PI, face = g <= 3 || !!P[id].photo, fr = g <= 2 ? 19 : g === 3 ? 18 : g === 4 ? 15 : 12;
+        var rf = ro - fr - 4, rm = g <= 3 ? ri + 19 : (face ? (ri + rf - fr) / 2 : (ri + ro) / 2);
+        var x = cx + rm * Math.cos(am), y = cy + rm * Math.sin(am);
+        if (face) faces += fanFace(id, cx + rf * Math.cos(am), cy + rf * Math.sin(am), fr);
         var rot = g <= 3 ? deg + 90 : (deg > 270 ? deg : deg + 180);
         var name = P[id].name.split(' '), label = g <= 3 ? [name.slice(0, -1).join(' '), name[name.length - 1] + ' ' + (yr(P[id].b) || '')] : [(name[0][0] || '') + ' ' + name[name.length - 1]];
         out += '<text transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + rot.toFixed(1) + ')">' + label.map(function (t, k) { return '<tspan x="0" dy="' + (k ? 11 : (label.length > 1 ? -2 : 3)) + '">' + esc(t.length > 22 ? t.slice(0, 21) + '…' : t) + '</tspan>'; }).join('') + '</text>';
       }
     }
+    out += faces + fanFace(start, cx, cy - 40, 16);
     var nm = P[start].name.split(' ');
-    out += '<text class="c" x="' + cx + '" y="' + (cy - 22) + '">' + esc(nm.slice(0, -1).join(' ')) + '</text><text class="c" x="' + cx + '" y="' + (cy - 4) + '">' + esc(nm[nm.length - 1]) + '</text>';
+    out += '<text class="c" x="' + cx + '" y="' + (cy - 12) + '">' + esc(nm.slice(0, -1).join(' ')) + '</text><text class="c" x="' + cx + '" y="' + (cy + 1) + '">' + esc(nm[nm.length - 1]) + '</text>';
     tb.title = personTitle(st.p);
     tb.items = tlink('home', 'Back to ' + P[START].name, st.p !== START && href({ p: START })) + tlink('tree', 'Tree of this person', href({ tab: 'pedigree' })) + tlink('card', 'Open this person', href({ tab: 'person' }));
-    return '<p class="dim small">Seven generations. The father\'s line is on the left of each pair. Click a segment to move the fan to that person.</p>' +
-      '<svg class="fan" viewBox="0 0 1010 515" style="max-width:1180px;width:100%">' + out + '</svg>' +
+    return '<p class="dim small">Seven generations. The father\'s line is on the left of each pair. Click a segment to move the fan to that person, double click to open their page.</p>' +
+      '<svg class="fan" viewBox="0 0 1010 515" style="max-width:1180px;width:100%"><defs><clipPath id="fan-face" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath></defs>' + out + '</svg>' +
       '<div class="legend"><span><i style="background:var(--ultra-soft)"></i>cites at least one record set</span><span><i style="background:var(--maple-soft)"></i>every citation is to a family tree</span><span><i style="border-style:dashed"></i>not in the tree</span></div>';
   };
 
@@ -959,10 +970,14 @@
     st.side = ['father', 'mother'].indexOf(q.side) >= 0 ? q.side : 'all';
   }
   function render(keep) {
-    document.getElementById('tabs').innerHTML = TABS.map(function (t) {
+    function has(m) { return m[1].some(function (t) { return t[0] === st.tab; }); }
+    var here = MENU.filter(has)[0];
+    document.getElementById('tabs').innerHTML = '<div class="tabs">' + MENU.map(function (m) {
+      return '<a href="' + href({ tab: m[1][0][0] }) + '"' + (m === here ? ' class="on"' : '') + '>' + m[0] + '</a>';
+    }).join('') + '</div>' + (here && here[1].length > 1 ? '<div class="subs">' + here[1].map(function (t) {
       var n = t[0] === 'checks' ? CHECKS.filter(function (c) { return inScope(c.id); }).length : t[0] === 'people' ? K.ids.filter(inScope).length : '';
       return '<a href="' + href({ tab: t[0] }) + '"' + (st.tab === t[0] ? ' class="on"' : '') + '>' + t[1] + (n !== '' ? '<span class="count">' + n + '</span>' : '') + '</a>';
-    }).join('');
+    }).join('') + '</div>' : '');
     var top = keep ? main.scrollTop : 0;
     tb = { title: '', items: '' };
     var html = V[st.tab]();
@@ -1023,7 +1038,7 @@
     else if (t.id === 'rel-a' || t.id === 'rel-b') { var id = fromLabel(t.value); if (id) { st[t.id === 'rel-a' ? 'a' : 'b'] = id; render(); } }
   });
   document.addEventListener('keydown', function (e) {      // ← and → step a generation in the tree
-    if (st.tab !== 'pedigree' || e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+    if (st.tab !== 'pedigree' || sheet || e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
     var to = e.key === 'ArrowLeft' ? younger(st.p) : e.key === 'ArrowRight' ? older(st.p) : null;
     if (to) { e.preventDefault(); go({ p: to }); }
   });
@@ -1066,25 +1081,63 @@
   document.addEventListener('keydown', function (e) { if (pinned && e.key === 'Escape') unpin(); });
   // A double click on a person's box in the tree, or on their card, opens their page. The first click of the
   // pair has already re-centred the tree, so the box is remembered from that click and not read from where the second lands.
-  var lastBox = { id: null, at: 0 };
+  // In the tree and the fan one click moves the view to a person and two open their page, so the move waits a moment for the second click.
+  var waiting = null;
   document.addEventListener('click', function (e) {
-    var b = e.target.closest ? e.target.closest('.pbox[data-card]') : null;
-    if (b && !e.target.closest('.todo-i, .fold, .snd')) lastBox = { id: b.dataset.card, at: Date.now() };
+    var b = e.target.closest ? e.target.closest('a.pbox[data-card], .fan path[data-p]') : null;
+    if (!b || e.metaKey || e.ctrlKey || e.shiftKey || !e.detail || e.target.closest('.todo-i, .fold, .snd')) return;
+    var id = b.dataset.card || b.dataset.p, to = b.getAttribute('href') || href({ p: id });
+    e.preventDefault();
+    e.stopPropagation();
+    if (pinned) unpin();
+    clearTimeout(waiting);
+    if (e.detail > 1) return openSheet(id);
+    waiting = setTimeout(function () { location.hash = to; }, 240);
   }, true);
-  document.addEventListener('dblclick', function (e) {
-    var inCard = !card.hidden && card.contains(e.target) && cardFor && !e.target.closest('a, button');
-    var id = inCard ? cardFor.dataset.card : (Date.now() - lastBox.at < 700 ? lastBox.id : null);
-    if (!id || !P[id]) return;
+  document.addEventListener('dblclick', function (e) {      // and on the card an (i) brings up
+    if (card.hidden || !card.contains(e.target) || !cardFor || e.target.closest('a, button') || !P[cardFor.dataset.card]) return;
+    var id = cardFor.dataset.card;
     e.preventDefault();
     if (pinned) unpin();
-    go({ tab: 'person', p: id });
+    openSheet(id);
   });
+  // A double click opens the person's page over the view it was made in. A name in it turns to that person's page,
+  // any other link leaves for the page it names, and Esc, the cross or a click outside puts it away.
+  var sheet = null;
+  function closeSheet() { if (!sheet) return; sheet.remove(); sheet = null; soundStop(); }
+  function openSheet(id) {
+    var was = st.p, html;
+    hideCard();
+    soundStop();
+    st.p = id;
+    html = V.person();
+    st.p = was;
+    if (!sheet) {
+      sheet = document.createElement('div');
+      sheet.className = 'sheetback';
+      sheet.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" tabindex="-1"></div>';
+      sheet.addEventListener('click', function (e) {
+        if (e.target === sheet || e.target.closest('.sheet-x')) return closeSheet();
+        var a = e.target.closest('a[href^="#tab="]'), m = a && /[#&]tab=person&p=([^&]+)/.exec(a.getAttribute('href'));
+        if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+        if (m && !a.classList.contains('sheet-full')) { e.preventDefault(); openSheet(decodeURIComponent(m[1])); } else if (a.getAttribute('href') === location.hash) closeSheet();
+      });
+      document.body.appendChild(sheet);
+    }
+    var box = sheet.firstChild;
+    box.innerHTML = '<div class="sheet-bar"><a class="btn sheet-full" href="' + href({ tab: 'person', p: id }) + '">Full page</a><button class="btn sheet-x" aria-label="Close">×</button></div>' + html;
+    box.setAttribute('aria-label', P[id].name);
+    box.scrollTop = 0;
+    box.focus({ preventScroll: true });
+    soundShow();
+  }
+  document.addEventListener('keydown', function (e) { if (sheet && e.key === 'Escape' && !document.querySelector('.docview')) closeSheet(); }, true);
   main.addEventListener('mouseleave', hideCard);
   main.addEventListener('scroll', hideCard);
   document.addEventListener('click', hideCard);
   var resizeTimer;
   window.addEventListener('resize', function () { if (st.tab !== 'pedigree') return; clearTimeout(resizeTimer); resizeTimer = setTimeout(function () { render(true); }, 120); });
-  window.addEventListener('hashchange', function () { if (pinned) unpin(); var was = st.tab; read(); if (was !== st.tab && st.tab !== 'people') st.q = st.tab === 'households' ? '' : st.q; render(); soundShow(); });
+  window.addEventListener('hashchange', function () { if (pinned) unpin(); closeSheet(); var was = st.tab; read(); if (was !== st.tab && st.tab !== 'people') st.q = st.tab === 'households' ? '' : st.q; render(); soundShow(); });
   read();
   render();
   meLabel();
