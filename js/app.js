@@ -427,7 +427,7 @@
       return '<div class="rec"><div>' + esc(S[s].title) + '</div>' + player(s) + '</div>';
     }).join('') : '';
     return sound + (have.length ? '<h3>Documents</h3><div class="docs">' + have.map(function (s) {
-      return '<a class="doc" href="#" data-doc="' + esc(s) + '" title="' + esc(S[s].title) + '"><img src="' + esc(S[s].img) + '" alt="" loading="lazy"><span>' + esc(S[s].title) + '</span></a>';
+      return '<a class="doc" href="#" data-doc="' + esc(s) + '" title="' + esc(S[s].title) + '"><img src="' + esc(S[s].thumb || S[s].img) + '" alt="" loading="lazy"><span>' + esc(S[s].title) + '</span></a>';
     }).join('') + '</div>' : '');
   }
   // One recording plays at a time, whichever control started it: the loudspeaker beside a name, the button in
@@ -647,7 +647,13 @@
     if (sound && sound.audio) sound.audio.playbackRate = soundRate;
   });
   document.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('svg.snd[data-play]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); } });
-  function showDoc(s) { showPicture(S[s].img, esc(s) + ' · ' + esc(S[s].title)); }
+  // On the shared page a scan is its own locked file: the thumbnail shows at once and the scan replaces it when it has been opened.
+  function showDoc(s) {
+    var caption = esc(s) + ' · ' + esc(S[s].title), v = showPicture(S[s].thumb || S[s].img, caption), im = v.querySelector('img');
+    if (!S[s].thumb) return;
+    v.classList.add('waiting');
+    Promise.resolve(picUrl(S[s])).then(function (u) { im.src = u; v.classList.remove('waiting'); }).catch(function () { v.classList.remove('waiting'); v.querySelector('.dim').textContent = ' · the full scan could not be opened'; });
+  }
   // Group photographs: who is in each, in order, with links; shown on the page of everyone in the picture.
   var GROUPS = (D.groups || []).filter(function (g) { return g.img; }), picUrls = {};
   function groupCaption(g) {
@@ -700,6 +706,7 @@
     v.innerHTML = '<figure><img src="' + esc(src) + '" alt=""><figcaption>' + captionHTML + '<span class="dim"> · click to zoom, Esc or the edge to close</span></figcaption></figure>';
     v.addEventListener('click', function (e) { if (e.target.tagName === 'IMG') v.classList.toggle('zoom'); else if (!e.target.closest('a')) v.remove(); else v.remove(); });
     document.body.appendChild(v);
+    return v;
   }
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('[data-doc]');
