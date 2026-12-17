@@ -337,12 +337,42 @@
       return m;
     }
 
+    // Class, read from the work a person did, in the broad groups of the Registrar General's social classes. A person's own
+    // jobs decide it, the commonest group among them, the higher if two are level. Without a job of her own a wife is put with
+    // her husband, and otherwise a person with their father, then their mother. Nothing is said of the living.
+    var CLASSES = [
+      ['Professional', /professor|doctor|surgeon|solicitor|clergy|vicar|rector|curate|ordained|architect|barrister|teacher|schoolmaster|programmer|accountant/],
+      ['Lower middle class', /\bdealer|shopkeeper|lecturer|master (?:boot|builder|baker)|merchant\b|grocer\b|publican|victualler|clerk|manager|maltster|malster|farmer|own (?:account|polishing)|inspector/],
+      ['Farm labouring class', /agricultural lab|farm lab|ag\.? lab|plough/],
+      ['Unskilled working class', /labourer|navvy|coal heaver|dirt washer|charwoman|charring|sweeper|hawker/],
+      ['Semi-skilled working class', /warehouse|stoker|waggoner|wagoner|(?<!engine )driver|delivering|delivery|remov|first job|took up tram|drayman|servant|laundry|laundress|packer|porter|press worker|wrapper|café|fettler|motorman|carter|machine tool|solderer|bamboo|council worker|boot binder|capstan|driller|button|cycle trade|cycle worker|works in iron|worker at a/],
+      ['Skilled working class', /\w/]], RANK = { 'Professional': 5, 'Lower middle class': 4, 'Skilled working class': 3, 'Semi-skilled working class': 2, 'Farm labouring class': 1.5, 'Unskilled working class': 1 };
+    function jobClass(job) { var j = String(job || '').toLowerCase().trim(); if (!j || /^(scholar|student|a-level|university student|at school|unpaid|retired)/.test(j)) return null; return CLASSES.filter(function (c) { return c[1].test(j); })[0][0]; }
+    function ownClass(id) {
+      var p = P[id], jobs = (p.facts || []).filter(function (f) { return f[0] === 'Occupation' && f[2] !== 'H'; }).map(function (f) { return f[1]; }), n = {}, best = null;
+      if (!jobs.length && p.occ) jobs = p.occ.split(/,\s*(?:later )?/);
+      jobs.forEach(function (j) { var c = jobClass(j); if (c) n[c] = (n[c] || 0) + 1; });
+      Object.keys(n).forEach(function (c) { if (!best || n[c] > n[best] || (n[c] === n[best] && RANK[c] > RANK[best])) best = c; });
+      return best;
+    }
+    function socialClass(id) {
+      var p = P[id], c, h, i, par;
+      if (!p || p.living) return null;
+      if (p.cls) return { name: p.cls, from: null, why: 'given in the record' };
+      if ((c = ownClass(id))) return { name: c, from: id, why: 'own' };
+      h = spouses(id);
+      if (p.sex === 'F') for (i = 0; i < h.length; i++) if ((c = ownClass(h[i]))) return { name: c, from: h[i], why: 'husband' };
+      par = parents(id);
+      for (i = 0; i < par.length; i++) if ((c = ownClass(par[i]))) return { name: c, from: par[i], why: par[i] === p.f ? 'father' : 'mother' };
+      return null;
+    }
+
     K.people = P; K.sources = S; K.ids = ids; K.root = data.root;
     K.year = year; K.deathYear = deathYear; K.parents = parents; K.spouses = spouses; K.children = children; K.siblings = siblings;
     K.ancestors = ancestors; K.ahnentafel = ahnentafel; K.descendants = descendants; K.line = line; K.side = side;
     K.completeness = completeness; K.relationship = relationship; K.path = path;
     K.standing = standing; K.isTree = isTree; K.checks = checks; K.households = households;
-    K.places = places; K.surnames = surnames; K.placeOf = placeOf; K.locate = locate; K.generations = generations;
+    K.places = places; K.surnames = surnames; K.placeOf = placeOf; K.locate = locate; K.generations = generations; K.socialClass = socialClass; K.jobClass = jobClass;
     return K;
   }
 

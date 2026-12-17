@@ -763,6 +763,9 @@
   function workHTML(facts) {
     var jobs = facts.filter(function (f) { return WORK.test(f[0]); });
     if (!jobs.length) return '';
+    jobs = jobs.map(function (f, i) { return { f: f, y: factYear(f) || 0, i: i }; });      // in order of time; an undated one keeps its place after the one before it
+    for (var k = 1; k < jobs.length; k++) if (!jobs[k].y) jobs[k].y = jobs[k - 1].y;
+    jobs = jobs.sort(function (a, b) { return a.y - b.y || a.i - b.i; }).map(function (x) { return x.f; });
     return '<h3>Working life</h3><table class="life work"><tbody>' + jobs.map(function (f) {
       var m = /\s*\(((?:about |c\. ?)?(?:1[5-9]\d\d|20[0-2]\d)(?:[–-]\d{2,4})?)\)\s*$/.exec(f[1]), y = m ? m[1] : (factYear(f) && /^\D*\d{4}/.test(f[1]) ? String(factYear(f)) : '');
       var what = m ? f[1].slice(0, m.index) : f[1];
@@ -795,6 +798,11 @@
     return (dated.length ? '<h3>Life in order</h3><table class="life"><thead><tr><th class="num">Year</th><th>Event</th><th>What is recorded</th><th>Source</th></tr></thead><tbody>' + rows(dated, true) + '</tbody></table>' : '') +
       (other.length ? '<h3>Also recorded</h3><table class="life"><tbody>' + rows(other, false) + '</tbody></table>' : '');
   }
+  function classHTML(id) {
+    var c = K.socialClass(id);
+    return c ? '<span title="A broad grouping by occupation, after the Registrar General\'s social classes">' + esc(c.name) + '</span>' +
+      (c.why === 'own' ? '' : ' <span class="dim small">' + (c.from ? 'from ' + (P[id].sex === 'F' ? 'her ' : P[id].sex === 'M' ? 'his ' : 'their ') + c.why + '’s work, ' + esc(occ(c.from)) : '') + '</span>') : '';
+  }
   V.person = function () {
     var id = st.p, p = P[id], rel = relTo(id), o = occ(id);
     function row(label, list) { return list.length ? '<dt>' + label + '</dt><dd>' + list.map(linkLife).join(', ') + '</dd>' : ''; }
@@ -811,7 +819,7 @@
       '<div class="pp-top"><dl class="kin">' +
         key('Born', placed([longDate(p.b), p.bp].filter(Boolean).join(', '))) +
         key('Died', placed([longDate(p.d), p.dp].filter(Boolean).join(', ')) || (p.living ? 'living' : '')) +
-        key('Work', esc(o) || (child(id) ? '' : '<span class="dim">not known</span>')) + key('Religion', faithHTML(id)) + '</dl>' +
+        key('Work', esc(o) || (child(id) ? '' : '<span class="dim">not known</span>')) + key('Class', classHTML(id)) + key('Religion', faithHTML(id)) + '</dl>' +
       '<dl class="kin">' + row(p.fg === 'H' ? 'Father, possibly' : 'Father', p.f && P[p.f] ? [p.f] : []) + row('Or father', cands(p.fc)) +
         row(p.mg === 'H' ? 'Mother, possibly' : 'Mother', p.m && P[p.m] ? [p.m] : []) + row('Or mother', cands(p.mc)) + row('Married', K.spouses(id)) + row('Children', K.children(id)) + row('Siblings', K.siblings(id)) + '</dl></div>' +
       (p.story ? '<h3>Story</h3><div class="story">' + linkNames(md(p.story), id) + '</div>' : '') +
