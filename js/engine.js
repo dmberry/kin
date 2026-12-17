@@ -341,8 +341,8 @@
     // jobs decide it, the commonest group among them, the higher if two are level. Without a job of her own a wife is put with
     // her husband, and otherwise a person with their father, then their mother. Nothing is said of the living.
     var CLASSES = [
-      ['Professional', /professor|doctor|surgeon|solicitor|clergy|vicar|rector|curate|ordained|architect|barrister|teacher|schoolmaster|programmer|accountant/],
-      ['Lower middle class', /\bdealer|shopkeeper|lecturer|master (?:boot|builder|baker)|merchant\b|grocer\b|publican|victualler|clerk|manager|maltster|malster|farmer|own (?:account|polishing)|inspector/],
+      ['Professional', /professor|doctor|surgeon|solicitor|clergy|vicar|rector|vicar of|fellow|curate|ordained|architect|barrister|teacher|schoolmaster|programmer|accountant/],
+      ['Lower middle class', /\bdealer|shopkeeper|lecturer|master (?:boot|builder|baker)|merchant\b|grocer\b|publican|victualler|clerk|manager|maltster|malster|farmer|yeoman|own (?:account|polishing)|inspector/],
       ['Farm labouring class', /agricultural lab|farm lab|ag\.? lab|plough/],
       ['Unskilled working class', /labourer|navvy|coal heaver|dirt washer|charwoman|charring|sweeper|hawker/],
       ['Semi-skilled working class', /warehouse|stoker|waggoner|wagoner|(?<!engine )driver|delivering|delivery|remov|took up tram|fitter's works|engine fitter's|riveter's assistant|rivet heater|ironworker as a boy|drayman|servant|laundry|laundress|packer|porter|press worker|wrapper|café|fettler|motorman|carter|machine tool|solderer|bamboo|council worker|boot binder|capstan|driller|button|cycle trade|cycle worker|works in iron|worker at a/],
