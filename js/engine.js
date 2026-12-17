@@ -313,7 +313,7 @@
     // Where on the map a place in the records is: the first town its text names, so "42 Thorp Street, Birmingham" is
     // Birmingham. A town's name inside a street or district ("Oldbury Road", "Banbury registration district") does not count.
     var TOWNS = (data.towns || []).map(function (t) {
-      return { name: t[0], lat: t[1], lon: t[2], re: new RegExp("(?<![A-Za-z'])(?:" + t[3] + ")(?![A-Za-z])(?! (?:Road|Rd|Street|St|Lane|Avenue|Terrace|Villas|Close|Crescent|Drive|Grove|Court|Passage|Hospital|Workhouse|Union|registration|district)\\b)", 'i') };
+      return { name: t[0], lat: t[1], lon: t[2], re: new RegExp("(?<![A-Za-z'])(?:" + t[3] + ")(?![A-Za-z])(?! (?:Road|Rd|Street|St|Lane|Avenue|Terrace|Villas|Close|Cres[cs]?ent|Drive|Grove|Court|Passage|Hospital|Workhouse|Union|registration|district)\\b)", 'i') };
     }), townCache = {};
     function locate(text) {
       if (!text) return null;
@@ -345,7 +345,7 @@
       ['Lower middle class', /\bdealer|shopkeeper|lecturer|master (?:boot|builder|baker)|merchant\b|grocer\b|publican|victualler|clerk|manager|maltster|malster|farmer|own (?:account|polishing)|inspector/],
       ['Farm labouring class', /agricultural lab|farm lab|ag\.? lab|plough/],
       ['Unskilled working class', /labourer|navvy|coal heaver|dirt washer|charwoman|charring|sweeper|hawker/],
-      ['Semi-skilled working class', /warehouse|stoker|waggoner|wagoner|(?<!engine )driver|delivering|delivery|remov|first job|took up tram|drayman|servant|laundry|laundress|packer|porter|press worker|wrapper|café|fettler|motorman|carter|machine tool|solderer|bamboo|council worker|boot binder|capstan|driller|button|cycle trade|cycle worker|works in iron|worker at a/],
+      ['Semi-skilled working class', /warehouse|stoker|waggoner|wagoner|(?<!engine )driver|delivering|delivery|remov|took up tram|fitter's works|engine fitter's|riveter's assistant|rivet heater|ironworker as a boy|drayman|servant|laundry|laundress|packer|porter|press worker|wrapper|café|fettler|motorman|carter|machine tool|solderer|bamboo|council worker|boot binder|capstan|driller|button|cycle trade|cycle worker|works in iron|worker at a/],
       ['Skilled working class', /\w/]], RANK = { 'Professional': 5, 'Lower middle class': 4, 'Skilled working class': 3, 'Semi-skilled working class': 2, 'Farm labouring class': 1.5, 'Unskilled working class': 1 };
     function jobClass(job) { var j = String(job || '').toLowerCase().trim(); if (!j || /^(scholar|student|a-level|university student|at school|unpaid|retired)/.test(j)) return null; return CLASSES.filter(function (c) { return c[1].test(j); })[0][0]; }
     function ownClass(id) {
@@ -359,7 +359,8 @@
       var p = P[id], c, h, i, par;
       if (!p || p.living) return null;
       if (p.cls) return { name: p.cls, from: null, why: 'given in the record' };
-      if ((c = ownClass(id))) return { name: c, from: id, why: 'own' };
+      var boy = (p.facts || []).filter(function (f) { return f[0] === 'Occupation'; }), young = boy.length && boy.every(function (f) { var y = /\b(1[5-9]\d\d|20\d\d)\b/.exec(f[1]), b = year(id); return y && b && +y[1] - b < 16; });
+      if ((c = ownClass(id)) && !(young && p.f && ownClass(p.f))) return { name: c, from: id, why: 'own' };
       h = spouses(id);
       if (p.sex === 'F') for (i = 0; i < h.length; i++) if ((c = ownClass(h[i]))) return { name: c, from: h[i], why: 'husband' };
       par = parents(id);
