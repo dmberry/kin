@@ -686,7 +686,7 @@
   function groupCaption(g) {
     var who = (g.people || []).map(function (x) { return P[x] ? link(x) : esc(x); }), all = who.concat(g.others ? [esc(g.others)] : []).join(', ');
     return '<b>' + esc(g.title || 'Photograph') + '</b>' + (g.date ? ', ' + esc(g.date) : '') + (g.where ? ', ' + esc(g.where) : '') +
-      (all ? '. ' + (g.order ? esc(g.order.charAt(0).toUpperCase() + g.order.slice(1)) : 'In the picture') + ': ' + all : '') +
+      (all ? '. ' + (g.place ? 'Connected with' : g.order ? esc(g.order.charAt(0).toUpperCase() + g.order.slice(1)) : 'In the picture') + ': ' + all : '') +
       (g.by && P[g.by] ? '. Taken' + (g.byNote ? ', ' + esc(g.byNote) + ',' : '') + ' by ' + link(g.by) : '') + '.' + (g.note ? ' ' + esc(g.note) : '');
   }
   // A photograph's address: the file itself on this computer; on the shared page its own locked file, fetched and opened when first shown.
@@ -798,6 +798,11 @@
     return (dated.length ? '<h3>Life in order</h3><table class="life"><thead><tr><th class="num">Year</th><th>Event</th><th>What is recorded</th><th>Source</th></tr></thead><tbody>' + rows(dated, true) + '</tbody></table>' : '') +
       (other.length ? '<h3>Also recorded</h3><table class="life"><tbody>' + rows(other, false) + '</tbody></table>' : '');
   }
+  function educationHTML(id) {      // the best-evidenced entries, each once
+    var all = (P[id].facts || []).filter(function (f) { return f[0] === 'Education'; }), best = Math.min.apply(0, all.map(function (f) { return GRADE_RANK[f[2]] == null ? 2 : GRADE_RANK[f[2]]; }));
+    all = all.filter(function (f) { return (GRADE_RANK[f[2]] == null ? 2 : GRADE_RANK[f[2]]) === best; }).map(function (f) { return f[1]; });
+    return all.filter(function (t, i) { return all.indexOf(t) === i && !all.some(function (u, k) { return k !== i && u.length > t.length && u.indexOf(t.split(',')[0]) >= 0; }); }).map(placed).join('; ');
+  }
   function classHTML(id) {
     var c = K.socialClass(id);
     return c ? '<span title="A broad grouping by occupation, after the Registrar General\'s social classes">' + esc(c.name) + '</span>' +
@@ -819,7 +824,7 @@
       '<div class="pp-top"><dl class="kin">' +
         key('Born', placed([longDate(p.b), p.bp].filter(Boolean).join(', '))) +
         key('Died', placed([longDate(p.d), p.dp].filter(Boolean).join(', ')) || (p.living ? 'living' : '')) +
-        key('Work', esc(o) || (child(id) ? '' : '<span class="dim">not known</span>')) + key('Class', classHTML(id)) + key('Religion', faithHTML(id)) + '</dl>' +
+        key('Work', esc(o) || (child(id) ? '' : '<span class="dim">not known</span>')) + key('Class', classHTML(id)) + key('Education', educationHTML(id)) + key('Religion', faithHTML(id)) + '</dl>' +
       '<dl class="kin">' + row(p.fg === 'H' ? 'Father, possibly' : 'Father', p.f && P[p.f] ? [p.f] : []) + row('Or father', cands(p.fc)) +
         row(p.mg === 'H' ? 'Mother, possibly' : 'Mother', p.m && P[p.m] ? [p.m] : []) + row('Or mother', cands(p.mc)) + row('Married', K.spouses(id)) + row('Children', K.children(id)) + row('Siblings', K.siblings(id)) + '</dl></div>' +
       (p.story ? '<h3>Story</h3><div class="story">' + linkNames(md(p.story), id) + '</div>' : '') +
