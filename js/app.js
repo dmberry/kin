@@ -420,14 +420,24 @@
       (lines.length ? '<details class="pl-script"><summary>Transcript <span class="dim">' + lines.length + ' lines, made by machine and corrected in part by ear; click a line to hear it</span></summary><div class="pl-lines">' +
         lines.map(function (l, i) { return '<p data-at="' + l[0] + '" data-i="' + i + '"><span class="tc">' + clock(l[0]) + '</span>' + esc(l[1]) + '</p>'; }).join('') + '</div></details>' : '') + '</div>';
   }
+  // Documents are listed by kind, in this order, and oldest first within each kind.
+  var KINDS = ['Birth', 'Marriage', 'Census', 'Death', 'Other'];
+  function docKind(s) {
+    var t = (S[s].type || '') + ' ' + (S[s].title || '');
+    return /census|1939 register/i.test(t) ? 2 : /birth|bapti/i.test(S[s].title) ? 0 : /marriage|banns/i.test(S[s].title) ? 1 : /death|probate|burial/i.test(t) ? 3 : 4;
+  }
+  function docDate(s) { var m = /\b1[5-9]\d\d|\b20\d\d/.exec(S[s].title || ''); return String(S[s].date || (m ? m[0] : '9999')); }
   function docsHTML(srcs) {
     var have = srcs.filter(function (s) { return S[s].img; });
     var heard = srcs.filter(function (s) { return S[s].audio; });
     var sound = heard.length ? '<h3>Recordings</h3>' + heard.map(function (s) {
       return '<div class="rec"><div>' + esc(S[s].title) + '</div>' + player(s) + '</div>';
     }).join('') : '';
-    return sound + (have.length ? '<h3>Documents</h3><div class="docs">' + have.map(function (s) {
-      return '<a class="doc" href="#" data-doc="' + esc(s) + '" title="' + esc(S[s].title) + '"><img src="' + esc(S[s].thumb || S[s].img) + '" alt="" loading="lazy"><span>' + esc(S[s].title) + '</span></a>';
+    return sound + (have.length ? '<h3>Documents</h3><div class="dockinds">' + KINDS.map(function (name, k) {
+      var mine = have.filter(function (s) { return docKind(s) === k; }).sort(function (a, b) { return docDate(a) < docDate(b) ? -1 : docDate(a) > docDate(b) ? 1 : 0; });
+      return mine.length ? '<div><h4>' + name + '</h4><div class="docs">' + mine.map(function (s) {
+        return '<a class="doc" href="#" data-doc="' + esc(s) + '" title="' + esc(S[s].title) + '"><img src="' + esc(S[s].thumb || S[s].img) + '" alt="" loading="lazy"><span>' + esc(S[s].title) + '</span></a>';
+      }).join('') + '</div></div>' : '';
     }).join('') + '</div>' : '');
   }
   // One recording plays at a time, whichever control started it: the loudspeaker beside a name, the button in
