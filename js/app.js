@@ -914,23 +914,26 @@
       .filter(function (id) { var g = m.get(id); return full || (g != null && g >= st.g0 && g <= st.g1); });
   }
   function mapRange() { var lo = 0, hi = 0; genMap().forEach(function (g) { lo = Math.min(lo, g); hi = Math.max(hi, g); }); return [lo, hi]; }
+  // The maps keep to Britain and Ireland: one place overseas would shrink the rest to a dot. Places further off are given in words.
+  function inBritain(p) { return p.lat > 49 && p.lat < 61 && p.lon > -11 && p.lon < 2.2; }
   function mapPoints() {
-    var at = {}, none = 0, vague = 0, ids = mapPeople();
+    var at = {}, none = 0, vague = 0, away = 0, ids = mapPeople();
     ids.forEach(function (id) {
       var s = P[id][st.mk], t = K.locate(s);
       if (!t) return s ? vague++ : none++;
+      if (!inBritain(t)) return away++;
       (at[t.name] = at[t.name] || { lat: t.lat, lon: t.lon, n: 0, name: t.name, ids: [] }).ids.push(id);
       at[t.name].n++;
     });
     var list = Object.keys(at).map(function (k) { at[k].label = k + ': ' + at[k].n; return at[k]; });
-    return { list: list, none: none, vague: vague, ids: ids };
+    return { list: list, none: none, vague: vague, away: away, ids: ids };
   }
   function mapWords(d) {
     var r = mapRange(), years = d.ids.map(K.year).filter(Boolean).sort(function (a, b) { return a - b; }), placed = d.list.reduce(function (n, p) { return n + p.n; }, 0);
     var who = st.g0 <= r[0] && st.g1 >= r[1] ? 'All generations' : st.g0 === st.g1 ? genName(st.g0) + ' generation' : 'from ' + genName(st.g0) + ' generation to ' + genName(st.g1);
     who = who.charAt(0).toUpperCase() + who.slice(1);
     return '<b>' + esc(who) + '</b>' + (years.length ? ', born ' + years[0] + (years.length > 1 ? ' to ' + years[years.length - 1] : '') : '') + '. ' + placed + ' placed in ' + d.list.length + ' towns' +
-      '<span class="dim">' + (d.vague ? '; ' + d.vague + ' with no town named' : '') + (d.none ? '; ' + d.none + ' with no place recorded' : '') + '</span>';
+      '<span class="dim">' + (d.away ? '; ' + d.away + ' overseas, not on the map' : '') + (d.vague ? '; ' + d.vague + ' with no town named' : '') + (d.none ? '; ' + d.none + ' with no place recorded' : '') + '</span>';
   }
   V.map = function () {
     var r = mapRange();
@@ -1011,16 +1014,17 @@
     out.forEach(function (s, i) { s.text = String(i + 1); s.what = s.did.map(function (w) { return w + (s.by[w].length ? ' ' + s.by[w].sort().join(', ') : ''); }).join('; '); s.label = s.name + ': ' + s.what; });
     return out;
   }
+  function onMap(list) { var home = list.filter(inBritain); return home.length ? home : list; }      // someone whose whole life was overseas still has a map
   function spotsHTML(id) {
     var list = spots(id);
-    return list.length ? '<h3>Places</h3><div class="spots"><div class="spotmap" data-spots="' + esc(id) + '"></div><ol>' + list.map(function (s) { return '<li><b>' + esc(s.name) + '</b> ' + esc(s.what) + '</li>'; }).join('') + '</ol></div>' : '';
+    return list.length ? '<h3>Places</h3><div class="spots"><div class="spotmap" data-spots="' + esc(id) + '"></div><ol>' + list.map(function (s) { return '<li><b>' + esc(s.name) + '</b> ' + esc(s.what) + (onMap(list).indexOf(s) < 0 ? ' <span class="dim">(not on the map)</span>' : '') + '</li>'; }).join('') + '</ol></div>' : '';
   }
   function mountMaps() {
     var big = document.querySelector('.bigmap:not([data-on])');
     if (big) mountMap(big);
     [].forEach.call(document.querySelectorAll('.spotmap:not([data-on])'), function (el) {
       el.dataset.on = '1';
-      var list = spots(el.getAttribute('data-spots')), m = KinMap(el, { gather: false, size: 10, wheel: false, maxFit: 11 });
+      var list = onMap(spots(el.getAttribute('data-spots'))), m = KinMap(el, { gather: false, size: 10, wheel: false, maxFit: 11 });
       m.show(list);
       m.fit();
     });
