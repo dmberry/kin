@@ -296,12 +296,39 @@
     }
     function surnames(list) { return tally(list, function (id) { return P[id].surname; }); }
 
+    // Where on the map a place in the records is: the first town its text names, so "42 Thorp Street, Birmingham" is
+    // Birmingham. A town's name inside a street or district ("Oldbury Road", "Banbury registration district") does not count.
+    var TOWNS = (data.towns || []).map(function (t) {
+      return { name: t[0], lat: t[1], lon: t[2], re: new RegExp("(?<![A-Za-z'])(?:" + t[3] + ")(?![A-Za-z])(?! (?:Road|Rd|Street|St|Lane|Avenue|Terrace|Villas|Close|Crescent|Drive|Grove|Court|Passage|Hospital|Workhouse|Union|registration|district)\\b)", 'i') };
+    }), townCache = {};
+    function locate(text) {
+      if (!text) return null;
+      if (townCache[text] !== undefined) return townCache[text];
+      var best = null;
+      TOWNS.forEach(function (t) {
+        var m = t.re.exec(text);
+        if (m && (!best || m.index < best.at || (m.index === best.at && m[0].length > best.len))) best = { town: t, at: m.index, len: m[0].length };
+      });
+      return (townCache[text] = best && best.town);
+    }
+    // Generations from a person, for everyone joined to them: a parent is one back, a child one on, a wife or husband level.
+    function generations(id) {
+      var m = new Map([[id, 0]]), line = [id];
+      for (var i = 0; i < line.length; i++) {
+        var x = line[i], g = m.get(x);
+        [[parents(x), 1], [spouses(x), 0], [children(x), -1]].forEach(function (k) {
+          k[0].forEach(function (y) { if (P[y] && !m.has(y)) { m.set(y, g + k[1]); line.push(y); } });
+        });
+      }
+      return m;
+    }
+
     K.people = P; K.sources = S; K.ids = ids; K.root = data.root;
     K.year = year; K.deathYear = deathYear; K.parents = parents; K.spouses = spouses; K.children = children; K.siblings = siblings;
     K.ancestors = ancestors; K.ahnentafel = ahnentafel; K.descendants = descendants; K.line = line; K.side = side;
     K.completeness = completeness; K.relationship = relationship; K.path = path;
     K.standing = standing; K.isTree = isTree; K.checks = checks; K.households = households;
-    K.places = places; K.surnames = surnames; K.placeOf = placeOf;
+    K.places = places; K.surnames = surnames; K.placeOf = placeOf; K.locate = locate; K.generations = generations;
     return K;
   }
 

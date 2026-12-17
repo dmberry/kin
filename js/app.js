@@ -16,11 +16,16 @@
   try { picked = localStorage.getItem('kin.me'); } catch (err) { /* private browsing */ }
   var ROOT = picked && P[picked] ? picked : TREE_ROOT, KNOWN = !!(picked && P[picked]) || !D.shared;
   D.root = ROOT; D.known = KNOWN;
-  var st = { tab: 'overview', p: START, side: 'all', gens: null, sibs: localStorage.getItem('kin.sibs') === '1', q: '', sort: 'name', dir: 1, direct: false, a: ROOT, b: '', folded: {} };
+  var st = { tab: 'overview', p: START, side: 'all', gens: null, sibs: localStorage.getItem('kin.sibs') === '1', q: '', sort: 'name', dir: 1, direct: false, mk: 'bp', g0: null, g1: null, a: ROOT, b: '', folded: {} };
+  // A wife whose maiden name was never found goes by her husband's surname, marked as such. Her record is not changed.
+  K.ids.forEach(function (id) {
+    var p = P[id], h = !p.surname && p.sex === 'F' && K.spouses(id).filter(function (x) { return P[x].surname; })[0];
+    if (h) { p.name += ' ' + P[h].surname; p.married = P[h].surname; }
+  });
   var rootAnc = K.ancestors(ROOT), CHECKS = K.checks(), HOUSES = K.households();
   // The menu: six sections, and a second row for a section with more than one page. [section, [[tab, label], ...]]
   var MENU = [['Tree', [['pedigree', 'Tree'], ['fan', 'Fan'], ['relation', 'Relationship']]], ['Person', [['person', 'Person']]],
-    ['People', [['people', 'Everyone'], ['surnames', 'Surnames'], ['households', 'Households']]], ['Places', [['places', 'Places'], ['burials', 'Burials']]],
+    ['People', [['people', 'Everyone'], ['surnames', 'Surnames'], ['households', 'Households']]], ['Places', [['map', 'Map'], ['places', 'Places of birth'], ['burials', 'Burials']]],
     ['Photographs', [['photos', 'Photographs']]], ['Research', [['research', 'To look up'], ['checks', 'Checks'], ['sources', 'Sources'], ['overview', 'Overview']]]];
 
   // ---------- helpers ----------
@@ -77,6 +82,7 @@
       if (inA) return seg;
       return seg.replace(ix.re, function (m, pre, name, at, whole) {
         if (name.indexOf(' ') < 0 && /^\s+[A-Z]/.test(whole.slice(at + m.length))) return m;      // a first name that begins a longer name is left alone
+        if (name.indexOf(' ') < 0 && /\b(?:St|Saint)\.?\s*$/.test(whole.slice(0, at) + pre)) return m;      // and so is a saint: St Paul's Church
         var pid = ix.map[name.replace(/&#39;/g, "'").replace(/&amp;/g, '&')] || ix.map[name]; if (!pid) return m;
         var shown = name.indexOf(' ') < 0 ? esc(name + ' ' + P[pid].name.split(/\s+/).pop()) : name;      // a first name alone is shown with the surname
         return pre + '<a class="nm-link" href="' + href({ tab: 'person', p: pid }) + '">' + shown + '</a>'; });
@@ -260,7 +266,7 @@
       return '<button data-side="' + o[0] + '" title="' + o[2] + '"' + (st.side === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</span>';
   }
   function personTitle(id) { return '<h2>' + esc(P[id].name) + '</h2><span class="dim">' + esc(life(id)) + '</span>' + (relTo(id) ? '<span class="chip rel">' + esc(KNOWN ? relTo(id) : relPhrase(id)) + '</span>' : ''); }
-  var SIDED = { overview: 1, pedigree: 1, fan: 1, people: 1, checks: 1, households: 1, places: 1, surnames: 1 };
+  var SIDED = { map: 1, overview: 1, pedigree: 1, fan: 1, people: 1, checks: 1, households: 1, places: 1, surnames: 1 };
   var tb = { title: '', items: '' };
 
   var V = {};
@@ -799,7 +805,7 @@
     var srcs = (p.src || []).filter(function (s) { return S[s]; });
     var path = id !== ROOT ? K.path(ROOT, id) : null;
     return '<div class="person-head">' + avatar(id, 'big') +
-      '<div class="ph-main"><h2>' + grade(p.grade) + esc(p.name) + sndIcon(id) + ' <span class="ph-life">' + esc(life(id)) + '</span></h2>' +
+      '<div class="ph-main"><h2>' + grade(p.grade) + esc(p.name) + sndIcon(id) + noSurname(id) + ' <span class="ph-life">' + esc(life(id)) + '</span></h2>' +
       '<div class="ph-chips">' + (rel ? '<span class="chip rel">' + esc(KNOWN ? rel : relPhrase(id)) + '</span>' : '') + (p.notable ? '<span class="chip notable">' + mark(p.notable) + ' ' + esc(p.notable) + '</span>' : '') + (p.living ? '<span class="chip">living</span>' : '') + standingChip(id) + '</div></div>' +
       '<div class="ph-tools">' + '<a class="btn" href="' + href({ tab: 'pedigree' }) + '">Tree</a><a class="btn" href="' + href({ tab: 'fan' }) + '">Fan</a>' + meButton(id) + '</div></div>' +
       '<div class="pp-top"><dl class="kin">' +
@@ -812,6 +818,7 @@
       ((p.facts || []).length ? linkNames(workHTML(p.facts), id) : '') +
       photosHTML(id) +
       docsHTML(srcs) +
+      spotsHTML(id) +
       ((p.facts || []).length ? linkNames(lifeHTML(p.facts), id) : '') +
       (houses.length ? '<h3>Households</h3><table><tbody>' + houses.map(houseRow).join('') + '</tbody></table>' : '') +
       (p.open ? '<h3 id="lookup"><b class="todo-i">i</b> To look up</h3><div class="findings">' + linkNames(md(p.open), id) + '</div>' : '') +
@@ -825,18 +832,22 @@
   function pathHTML(path) { return '<div class="path">' + path.map(function (s, i) { return (i ? '<span class="step">→ ' + esc(s.step) + '</span>' : '') + '<a class="chip" href="' + href({ tab: 'person', p: s.id }) + '">' + esc(P[s.id].name) + '</a>'; }).join('') + '</div>'; }
   function houseRow(h) { return '<tr><td class="num">' + (h.year || '') + '</td><td>' + placed(h.place) + '</td><td class="dim small">' + esc(h.ref) + '</td><td>' + h.members.map(function (m) { return link(m); }).join(', ') + '</td></tr>'; }
 
+  function noSurname(id) {
+    var c = K.children(id)[0] || K.spouses(id)[0];
+    return P[id].surname ? '' : ' <span class="dim small">' + (P[id].married ? '[maiden name unknown]' : '[surname unknown]' + (c ? ', family of ' + link(c) : '')) + '</span>';
+  }
   V.people = function () {
     var q = st.q.toLowerCase(), rows = K.ids.filter(inScope).filter(function (id) { return !st.direct || rootAnc.has(id) || id === ROOT; })
       .filter(function (id) { var p = P[id]; return !q || (p.name + ' ' + (p.bp || '') + ' ' + occ(id) + ' ' + id).toLowerCase().indexOf(q) >= 0; });
-    var key = { name: function (id) { return (P[id].surname || '') + ' ' + P[id].name; }, born: function (id) { return K.year(id) || 9999; },
+    var key = { name: function (id) { var n = P[id].surname || P[id].married; return (n ? n + ' ' : '~ ') + P[id].name; }, born: function (id) { return K.year(id) || 9999; },
       place: function (id) { return P[id].bp || '~'; }, died: function (id) { return K.deathYear(id) || 9999; }, occ: function (id) { return occ(id) || '~'; } }[st.sort];
     rows.sort(function (a, b) { var x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * st.dir; });
-    var shown = rows.slice(0, 600);
+    var shown = rows.slice(0, 2500);
     function th(k, label) { return '<th data-sort="' + k + '">' + label + (st.sort === k ? (st.dir > 0 ? ' ▲' : ' ▼') : '') + '</th>'; }
     return '<h2>People</h2><div class="tools"><input type="search" id="q" placeholder="Name, place, occupation" value="' + esc(st.q) + '" size="26">' +
       '<label><input type="checkbox" id="direct"' + (st.direct ? ' checked' : '') + '> Direct ancestors only</label><span>' + rows.length + ' of ' + K.ids.length + ', ' + sideWord() + (rows.length > shown.length ? '; first ' + shown.length + ' shown' : '') + '</span></div>' +
       '<table><thead><tr>' + th('name', 'Name') + th('born', 'Born') + th('place', 'Birthplace') + th('died', 'Died') + th('occ', 'Occupation') + '<th>To ' + (KNOWN ? 'you' : esc(first(ROOT))) + '</th><th>Evidence</th></tr></thead><tbody>' +
-      shown.map(function (id) { var p = P[id]; return '<tr><td>' + grade(p.grade) + link(id) + '</td><td>' + esc(yr(p.b)) + '</td><td>' + placed(p.bp || '') + '</td><td>' + esc(yr(p.d)) + '</td><td>' + esc(occ(id)) + '</td><td class="dim">' + esc(relTo(id)) + '</td><td>' + standingChip(id) + '</td></tr>'; }).join('') + '</tbody></table>';
+      shown.map(function (id) { var p = P[id]; return '<tr><td>' + grade(p.grade) + link(id) + noSurname(id) + '</td><td>' + esc(yr(p.b)) + '</td><td>' + placed(p.bp || '') + '</td><td>' + esc(yr(p.d)) + '</td><td>' + esc(occ(id)) + '</td><td class="dim">' + esc(relTo(id)) + '</td><td>' + standingChip(id) + '</td></tr>'; }).join('') + '</tbody></table>';
   };
 
   V.relation = function () {
@@ -874,6 +885,134 @@
       '<div class="tools"><input type="search" id="q" placeholder="Place, year or name" value="' + esc(st.q) + '" size="26"><span>' + list.length + ' census pages, ' + sideWord() + '</span></div>' +
       '<table><thead><tr><th class="num">Year</th><th>Place</th><th>Reference</th><th>People</th></tr></thead><tbody>' + list.slice(0, 500).map(houseRow).join('') + '</tbody></table>';
   };
+
+  // ---------- maps ----------
+  // Everyone at the town they were born or died in, narrowed by generation counted from the person the page belongs to.
+  var gens = { of: null, map: null }, mapView = null;
+  function genMap() { if (gens.of !== ROOT) gens = { of: ROOT, map: K.generations(ROOT) }; return gens.map; }
+  function genName(g) {
+    var base = g === 0 ? (KNOWN ? 'your own' : 'the same') : g === 1 ? 'parents’' : g === 2 ? 'grandparents’' : g === -1 ? 'children’s' : g === -2 ? 'grandchildren’s' :
+      g < 0 ? 'great-grandchildren’s' : g === 3 ? 'great-grandparents’' : (g - 2) + '× great-grandparents’';
+    return base;
+  }
+  function mapPeople() {
+    var m = genMap(), full = st.g0 <= mapRange()[0] && st.g1 >= mapRange()[1];
+    return K.ids.filter(inScope).filter(function (id) { return !st.direct || rootAnc.has(id) || id === ROOT; })
+      .filter(function (id) { var g = m.get(id); return full || (g != null && g >= st.g0 && g <= st.g1); });
+  }
+  function mapRange() { var lo = 0, hi = 0; genMap().forEach(function (g) { lo = Math.min(lo, g); hi = Math.max(hi, g); }); return [lo, hi]; }
+  function mapPoints() {
+    var at = {}, none = 0, vague = 0, ids = mapPeople();
+    ids.forEach(function (id) {
+      var s = P[id][st.mk], t = K.locate(s);
+      if (!t) return s ? vague++ : none++;
+      (at[t.name] = at[t.name] || { lat: t.lat, lon: t.lon, n: 0, name: t.name, ids: [] }).ids.push(id);
+      at[t.name].n++;
+    });
+    var list = Object.keys(at).map(function (k) { at[k].label = k + ': ' + at[k].n; return at[k]; });
+    return { list: list, none: none, vague: vague, ids: ids };
+  }
+  function mapWords(d) {
+    var r = mapRange(), years = d.ids.map(K.year).filter(Boolean).sort(function (a, b) { return a - b; }), placed = d.list.reduce(function (n, p) { return n + p.n; }, 0);
+    var who = st.g0 <= r[0] && st.g1 >= r[1] ? 'All generations' : st.g0 === st.g1 ? genName(st.g0) + ' generation' : genName(st.g0) + ' to ' + genName(st.g1) + ' generations';
+    who = who.charAt(0).toUpperCase() + who.slice(1);
+    return '<b>' + esc(who) + '</b>' + (years.length ? ', born ' + years[0] + (years.length > 1 ? ' to ' + years[years.length - 1] : '') : '') + '. ' + placed + ' placed in ' + d.list.length + ' towns' +
+      '<span class="dim">' + (d.vague ? '; ' + d.vague + ' with no town named' : '') + (d.none ? '; ' + d.none + ' with no place recorded' : '') + '</span>';
+  }
+  V.map = function () {
+    var r = mapRange();
+    if (st.g0 == null) { st.g0 = r[0]; st.g1 = r[1]; }
+    st.g0 = Math.max(r[0], st.g0); st.g1 = Math.min(r[1], st.g1);
+    tb.title = '<h2>Map</h2>';
+    tb.items = '<span class="seg" role="group" aria-label="Place shown">' + [['bp', 'Born'], ['dp', 'Died']].map(function (o) { return '<button data-mk="' + o[0] + '"' + (st.mk === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</span>';
+    function slide(id, v, label) { return '<input type="range" id="' + id + '" min="' + r[0] + '" max="' + r[1] + '" step="1" value="' + v + '" aria-label="' + label + '">'; }
+    return '<div class="map-tools"><span class="dim">younger</span><span class="gens">' + '<i class="gens-on"></i>' + slide('g0', st.g0, 'Youngest generation shown') + slide('g1', st.g1, 'Oldest generation shown') + '</span><span class="dim">older</span>' +
+      '<span class="map-words" id="map-words"></span><label><input type="checkbox" id="direct"' + (st.direct ? ' checked' : '') + '> Direct ancestors only</label><button class="btn" id="map-fit">Show all</button></div>' +
+      '<div class="bigmap" id="bigmap"><div class="km-panel" id="km-panel" hidden></div></div>';
+  };
+  function mountMap(el) {
+    el.dataset.on = '1';
+    var panel = document.getElementById('km-panel'), holder = document.createElement('div'), words = document.getElementById('map-words'), bar = document.querySelector('.gens'), r = mapRange(), data;
+    holder.className = 'km-hold';
+    el.insertBefore(holder, panel);
+    var m = KinMap(holder, { maxFit: 11, onMove: function (v) { mapView = { lat: v.lat, lon: v.lon, z: v.z }; }, onPick: function (g) {
+      if (!g) { panel.hidden = true; return; }
+      panel.innerHTML = '<button class="btn sheet-x" id="km-x" aria-label="Close">×</button>' + g.points.slice().sort(function (a, b) { return b.n - a.n; }).map(function (p) {
+        return '<h4>' + esc(p.name) + ' <span class="dim">' + p.n + '</span></h4>' + p.ids.slice().sort(function (a, b) { return (K.year(a) || 9999) - (K.year(b) || 9999); }).map(function (id) { return '<div>' + linkLife(id) + '</div>'; }).join('');
+      }).join('');
+      panel.hidden = false;
+      panel.scrollTop = 0;
+    } });
+    function show() {
+      data = mapPoints();
+      words.innerHTML = mapWords(data);
+      var span = (r[1] - r[0]) || 1;
+      bar.style.setProperty('--a', (st.g0 - r[0]) / span * 100 + '%');
+      bar.style.setProperty('--b', (st.g1 - r[0]) / span * 100 + '%');
+      panel.hidden = true;
+      m.show(data.list);
+    }
+    bar.addEventListener('input', function (e) {
+      var v = +e.target.value;
+      if (e.target.id === 'g0') { st.g0 = Math.min(v, st.g1); e.target.value = st.g0; } else { st.g1 = Math.max(v, st.g0); e.target.value = st.g1; }
+      show();
+    });
+    document.getElementById('map-fit').addEventListener('click', function () { m.fit(); });
+    panel.addEventListener('click', function (e) {
+      if (e.target.closest('#km-x')) { panel.hidden = true; return; }
+      var a = /[#&]tab=person&p=([^&]+)/.exec((e.target.closest('a[href]') || { getAttribute: function () { return ''; } }).getAttribute('href') || '');
+      if (a && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); openSheet(decodeURIComponent(a[1])); }
+    });
+    var was = mapView;
+    show();
+    if (was) m.view(was);
+    else {      // open on the Midlands, where nearly everyone is; Show all takes in the rest
+      var home = data.list.filter(function (p) { return p.lat > 51.7 && p.lat < 52.9 && p.lon > -2.7 && p.lon < -1; });
+      m.fit(home.length ? home : data.list);
+    }
+  }
+  // One person's places, in the order they come in the life: the towns their facts name, best evidence first, each marked once.
+  var SPOT = { Born: 'born', Baptised: 'baptised', Residence: 'lived', Census: 'lived', Education: 'school', Occupation: 'worked', Service: 'served', Military: 'served', Married: 'married', Died: 'died', Buried: 'buried' };
+  function spots(id) {
+    var p = P[id], best = {}, rows = [], at = {}, out = [];
+    function rank(g) { return GRADE_RANK[g] == null ? 2 : GRADE_RANK[g]; }
+    (p.facts || []).forEach(function (f) {
+      if (!SPOT[f[0]] || f[2] === 'H' || /\bregistered\b|\bquarter\b/i.test(f[1])) return;
+      var t = K.locate(f[1]), y = factYear(f), k = f[0] + '|' + (f[0] === 'Born' || f[0] === 'Died' || f[0] === 'Buried' || f[0] === 'Baptised' ? '' : y || f[1]);
+      if (!t) return;
+      if (/Residence|Census|Occupation|Service|Military|Education/.test(f[0])) { rows.push({ f: f, t: t, y: y }); return; }
+      if (!best[k] || rank(f[2]) < rank(best[k].f[2])) best[k] = { f: f, t: t, y: y };
+    });
+    Object.keys(best).forEach(function (k) { rows.push(best[k]); });
+    [['Born', p.bp, K.year(id)], ['Died', p.dp, K.deathYear(id)]].forEach(function (x) {
+      var t = K.locate(x[1]);
+      if (t) rows = rows.filter(function (r) { return r.f[0] !== x[0]; }).concat([{ f: [x[0]], t: t, y: x[2] }]);
+    });
+    function order(r) { return r.f[0] === 'Born' ? -1 : r.f[0] === 'Died' ? 1e5 : r.f[0] === 'Buried' ? 1e5 + 1 : r.y || 9e4; }
+    rows.sort(function (a, b) { return order(a) - order(b); }).forEach(function (r) {
+      var s = at[r.t.name], w = SPOT[r.f[0]];
+      if (!s) out.push(s = at[r.t.name] = { name: r.t.name, lat: r.t.lat, lon: r.t.lon, n: 1, did: [], by: {} });
+      if (!s.by[w]) { s.by[w] = []; s.did.push(w); }
+      if (r.y && s.by[w].indexOf(r.y) < 0) s.by[w].push(r.y);
+    });
+    out.forEach(function (s, i) { s.text = String(i + 1); s.what = s.did.map(function (w) { return w + (s.by[w].length ? ' ' + s.by[w].sort().join(', ') : ''); }).join('; '); s.label = s.name + ': ' + s.what; });
+    return out;
+  }
+  function spotsHTML(id) {
+    var list = spots(id);
+    return list.length ? '<h3>Places</h3><div class="spots"><div class="spotmap" data-spots="' + esc(id) + '"></div><ol>' + list.map(function (s) { return '<li><b>' + esc(s.name) + '</b> ' + esc(s.what) + '</li>'; }).join('') + '</ol></div>' : '';
+  }
+  function mountMaps() {
+    var big = document.querySelector('.bigmap:not([data-on])');
+    if (big) mountMap(big);
+    [].forEach.call(document.querySelectorAll('.spotmap:not([data-on])'), function (el) {
+      el.dataset.on = '1';
+      var list = spots(el.getAttribute('data-spots')), m = KinMap(el, { gather: false, size: 10, wheel: false, maxFit: 11 });
+      m.show(list);
+      m.fit();
+    });
+  }
+  new MutationObserver(mountMaps).observe(document.body, { childList: true, subtree: true });
 
   V.places = function () {
     var list = K.ids.filter(inScope).filter(function (id) { return !st.direct || rootAnc.has(id); });
@@ -1014,11 +1153,12 @@
   });
 
   document.addEventListener('click', function (e) {
-    var t = e.target.closest ? e.target.closest('[data-q],[data-sort],[data-p],[data-side],[data-act],[data-fold],[data-me]') : null;
+    var t = e.target.closest ? e.target.closest('[data-q],[data-sort],[data-p],[data-side],[data-mk],[data-act],[data-fold],[data-me]') : null;
     if (!t) return;
     if (t.dataset.me != null) { setMe(t.dataset.me || null); meLabel(); return; }
     if (t.dataset.fold) { st.folded[t.dataset.fold] = !st.folded[t.dataset.fold]; e.preventDefault(); return render(true); }
     if (t.dataset.side) return go({ side: t.dataset.side });
+    if (t.dataset.mk) { st.mk = t.dataset.mk; return render(true); }
     if (t.dataset.act) {
       if (t.dataset.act === 'sibs') { st.sibs = !st.sibs; localStorage.setItem('kin.sibs', st.sibs ? '1' : '0'); }
       else if (t.dataset.act === 'gens-') st.gens = Math.max(1, +t.dataset.n - 1);
