@@ -123,8 +123,10 @@
     function greats(n) { return n <= 0 ? '' : n === 1 ? 'great-' : n === 2 ? 'great-great-' : ord(n) + ' great-'; }
     function sexed(id, m, f, n) { var s = (P[id].sex || '')[0]; return s === 'M' ? m : s === 'F' ? f : n; }
 
-    function blood(a, b) {
-      if (a === b) return { text: 'the same person', kind: 'self', common: [a] };
+    var NTH = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+
+    function blood(a, b, who) {
+      if (a === b) return { text: 'the same person', say: 'the same person', kind: 'self', common: [a] };
       var da = depths(a), db = depths(b), best = null, common = [];
       da.forEach(function (x, id) {
         if (!db.has(id)) return;
@@ -153,31 +155,43 @@
         kind = 'collateral';
         text = greats(y - 2) + sexed(b, 'nephew', 'niece', 'nephew or niece');
       } else {
+        // Cousins of one generation are named outright. Others are put by way of the generation they share with the cousin:
+        // "second cousin of one of your great-great-grandparents", "daughter of your first cousin".
         kind = 'cousin';
-        var deg = Math.min(x, y) - 1, rem = Math.abs(x - y);
-        text = ord(deg) + ' cousin' + (rem === 0 ? '' : rem === 1 ? ' once removed' : rem === 2 ? ' twice removed' : ' ' + rem + ' times removed');
+        var nth = NTH[Math.min(x, y) - 1] || ord(Math.min(x, y) - 1), rem = x - y;
+        if (!rem) text = nth + ' cousin';
+        else if (rem > 0) {
+          var up = parents(a).filter(function (q) { var d = depths(q); return common.some(function (c) { return d.get(c) === y; }); })[0];
+          text = nth + ' cousin of ' + (rem === 1 && up ? who + ' ' + sexed(up, 'father', 'mother', 'parent') : 'one of ' + who + ' ' + greats(rem - 2) + 'grandparents');
+        } else text = (rem === -1 ? sexed(b, 'son', 'daughter', 'child') : greats(-rem - 2) + sexed(b, 'grandson', 'granddaughter', 'grandchild')) + ' of ' + who + ' ' + nth + ' cousin';
+        if (rem) return { text: text, say: text, kind: kind, common: common, up: x, down: y };
       }
-      return { text: text, kind: kind, common: common, up: x, down: y };
+      return { text: text, say: who + ' ' + text, kind: kind, common: common, up: x, down: y };
     }
 
+    // `text` is the relationship on its own, for a place that has already said whose it is ("great-uncle"); `say` says whose ("your great-uncle").
+    // The two are the same where the words need the person in the middle of them.
+    function shortName(id) { var n = P[id].name.split(/\s+/); return n.length > 1 ? n[0] + ' ' + n[n.length - 1] : n[0]; }
     function relationship(a, b) {
       if (!P[a] || !P[b]) return null;
-      var r = blood(a, b);
+      var who = a === data.root && data.known !== false ? 'your' : shortName(a) + '\u2019s', r = blood(a, b, who);
       if (r) return r;
-      if (spouses(a).indexOf(b) >= 0) return { text: sexed(b, 'husband', 'wife', 'spouse'), kind: 'spouse', common: [] };
-      var sb = spouses(b), i, via;
+      if (spouses(a).indexOf(b) >= 0) { var t = sexed(b, 'husband', 'wife', 'spouse'); return { text: t, say: who + ' ' + t, kind: 'spouse', common: [] }; }
+      var sb = spouses(b), i, via, say;
       for (i = 0; i < sb.length; i++) {
-        via = blood(a, sb[i]);
-        if (via) return { text: sexed(b, 'husband', 'wife', 'spouse') + ' of ' + possessive(a) + ' ' + via.text, kind: 'by marriage', common: via.common, via: sb[i] };
+        via = blood(a, sb[i], who);
+        if (via) {
+          say = sexed(b, 'husband', 'wife', 'spouse') + ' of ' + (via.text === via.say ? 'a ' : '') + via.say;
+          return { text: say, say: say, kind: 'by marriage', common: via.common, via: sb[i] };
+        }
       }
       var sa = spouses(a);
       for (i = 0; i < sa.length; i++) {
-        via = blood(sa[i], b);
-        if (via) return { text: sexed(sa[i], "husband's", "wife's", "spouse's") + ' ' + via.text, kind: 'by marriage', common: via.common, via: sa[i] };
+        via = blood(sa[i], b, who + ' ' + sexed(sa[i], 'husband\u2019s', 'wife\u2019s', 'spouse\u2019s'));
+        if (via) return { text: via.say, say: via.say, kind: 'by marriage', common: via.common, via: sa[i] };
       }
       return null;
     }
-    function possessive(a) { return a === data.root && data.known !== false ? 'your' : 'their'; }   // data.known: the viewer has said who they are
 
     function path(a, b) {
       if (!P[a] || !P[b]) return null;

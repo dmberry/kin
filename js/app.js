@@ -9,12 +9,12 @@
 
   function start(D) {
   var K = window.KinEngine(D), P = K.people, S = K.sources, TREE_ROOT = K.root && P[K.root] ? K.root : K.ids[0], START = D.start && P[D.start] ? D.start : TREE_ROOT;
-  // Who "you" is. ROOT is the person relationships are stated from: the one the viewer picked with
-  // "This is me" (kept in this browser), or the tree's own root. KNOWN says whether to write "your":
-  // yes once someone has picked, and on the owner's unlocked copy, where the root is the owner.
+  // ROOT is the person relationships are stated from: the one the viewer picked with "This is me" (kept in this
+  // browser), or the tree's own root. KNOWN says whether a viewer has picked. Until then nobody is taken to be
+  // "you" and the person is named in full: "David Berry's great-uncle".
   var picked = null;
   try { picked = localStorage.getItem('kin.me'); } catch (err) { /* private browsing */ }
-  var ROOT = picked && P[picked] ? picked : TREE_ROOT, KNOWN = !!(picked && P[picked]) || !D.shared;
+  var ROOT = picked && P[picked] ? picked : TREE_ROOT, KNOWN = !!(picked && P[picked]);
   D.root = ROOT; D.known = KNOWN;
   var st = { tab: 'overview', p: START, side: 'all', gens: null, sibs: localStorage.getItem('kin.sibs') === '1', q: '', sort: 'name', dir: 1, direct: false, mk: 'bp', g0: null, g1: null, a: ROOT, b: '', folded: {} };
   // A wife whose maiden name was never found goes by her husband's surname, marked as such. Her record is not changed.
@@ -112,12 +112,12 @@
   function scope() { return K.side(ROOT, st.side); }
   function inScope(id) { var s = scope(); return !s || s.has(id); }
   function sideWord() { return st.side === 'father' ? "father's side" : st.side === 'mother' ? "mother's side" : 'both sides'; }
-  function relTo(id) { if (id === ROOT) return KNOWN ? 'you' : ''; var r = K.relationship(ROOT, id); return r ? r.text : ''; }
+  function relTo(id) { if (id === ROOT) return KNOWN ? 'you' : ''; var r = K.relationship(ROOT, id); return r ? (KNOWN ? r.text : r.say) : ''; }
   function first(id) { return P[id].name.split(' ')[0]; }
-  function whose() { return KNOWN ? 'your' : first(ROOT) + '’s'; }
-  function relPhrase(id) { var r = relTo(id); return !r ? '' : r === 'you' ? 'you' : whose() + ' ' + r; }
+  function twoNames(id) { var n = P[id].name.split(/\s+/); return n.length > 1 ? n[0] + ' ' + n[n.length - 1] : n[0]; }
+  function relPhrase(id) { if (id === ROOT) return relTo(id); var r = K.relationship(ROOT, id); return r ? r.say : ''; }
   function setMe(id) {
-    ROOT = id && P[id] ? id : TREE_ROOT; KNOWN = !!(id && P[id]) || !D.shared;
+    ROOT = id && P[id] ? id : TREE_ROOT; KNOWN = !!(id && P[id]);
     D.root = ROOT; D.known = KNOWN;
     try { if (id && P[id]) localStorage.setItem('kin.me', id); else localStorage.removeItem('kin.me'); } catch (err) { /* not kept */ }
     rootAnc = K.ancestors(ROOT);
@@ -826,7 +826,7 @@
       '<div class="pp-foot">' +
       (p.findings ? '<details><summary>Research notes</summary><div class="findings">' + linkNames(md(p.findings), id) + '</div></details>' : '') +
       (srcs.length ? '<details><summary>Sources <span class="dim">' + srcs.length + '</span></summary><ul class="small">' + srcs.map(function (s) { return '<li>' + esc(s) + ' · ' + esc(S[s].title) + (K.isTree(s) ? ' <span class="chip trees">tree</span>' : '') + '</li>'; }).join('') + '</ul></details>' : '') +
-      (path && path.length > 2 ? '<details><summary>How ' + (KNOWN ? 'you are' : esc(first(ROOT)) + ' is') + ' related</summary>' + pathHTML(path) + '</details>' : '') +
+      (path && path.length > 2 ? '<details><summary>How ' + (KNOWN ? 'you are' : esc(twoNames(ROOT)) + ' is') + ' related</summary>' + pathHTML(path) + '</details>' : '') +
       nameLine(id) + '<p class="dim small">' + esc(id) + '</p></div>';
   };
   function pathHTML(path) { return '<div class="path">' + path.map(function (s, i) { return (i ? '<span class="step">→ ' + esc(s.step) + '</span>' : '') + '<a class="chip" href="' + href({ tab: 'person', p: s.id }) + '">' + esc(P[s.id].name) + '</a>'; }).join('') + '</div>'; }
@@ -846,7 +846,7 @@
     function th(k, label) { return '<th data-sort="' + k + '">' + label + (st.sort === k ? (st.dir > 0 ? ' ▲' : ' ▼') : '') + '</th>'; }
     return '<h2>People</h2><div class="tools"><input type="search" id="q" placeholder="Name, place, occupation" value="' + esc(st.q) + '" size="26">' +
       '<label><input type="checkbox" id="direct"' + (st.direct ? ' checked' : '') + '> Direct ancestors only</label><span>' + rows.length + ' of ' + K.ids.length + ', ' + sideWord() + (rows.length > shown.length ? '; first ' + shown.length + ' shown' : '') + '</span></div>' +
-      '<table><thead><tr>' + th('name', 'Name') + th('born', 'Born') + th('place', 'Birthplace') + th('died', 'Died') + th('occ', 'Occupation') + '<th>To ' + (KNOWN ? 'you' : esc(first(ROOT))) + '</th><th>Evidence</th></tr></thead><tbody>' +
+      '<table><thead><tr>' + th('name', 'Name') + th('born', 'Born') + th('place', 'Birthplace') + th('died', 'Died') + th('occ', 'Occupation') + '<th>To ' + (KNOWN ? 'you' : esc(twoNames(ROOT))) + '</th><th>Evidence</th></tr></thead><tbody>' +
       shown.map(function (id) { var p = P[id]; return '<tr><td>' + grade(p.grade) + link(id) + noSurname(id) + '</td><td>' + esc(yr(p.b)) + '</td><td>' + placed(p.bp || '') + '</td><td>' + esc(yr(p.d)) + '</td><td>' + esc(occ(id)) + '</td><td class="dim">' + esc(relTo(id)) + '</td><td>' + standingChip(id) + '</td></tr>'; }).join('') + '</tbody></table>';
   };
 
@@ -854,7 +854,7 @@
     var a = P[st.a] ? st.a : ROOT, b = P[st.b] ? st.b : (st.p !== a ? st.p : ''), out = '';
     if (b) {
       var r = K.relationship(a, b), path = K.path(a, b);
-      out = '<p class="result">' + (r ? esc(P[b].name) + ' is ' + esc(P[a].name.split(' ')[0]) + '’s ' + esc(r.text) : 'No relationship found in the tree') + '</p>' +
+      out = '<p class="result">' + (r ? esc(P[b].name) + ' is ' + esc(r.say) : 'No relationship found in the tree') + '</p>' +
         (r && r.common && r.common.length && r.kind !== 'ancestor' && r.kind !== 'descendant' && r.kind !== 'self' ? '<p class="dim">Through ' + r.common.map(linkLife).join(' and ') + '.</p>' : '') +
         (path ? pathHTML(path) : '');
     }
@@ -890,10 +890,10 @@
   // Everyone at the town they were born or died in, narrowed by generation counted from the person the page belongs to.
   var gens = { of: null, map: null }, mapView = null;
   function genMap() { if (gens.of !== ROOT) gens = { of: ROOT, map: K.generations(ROOT) }; return gens.map; }
-  function genName(g) {
-    var base = g === 0 ? (KNOWN ? 'your own' : 'the same') : g === 1 ? 'parents’' : g === 2 ? 'grandparents’' : g === -1 ? 'children’s' : g === -2 ? 'grandchildren’s' :
-      g < 0 ? 'great-grandchildren’s' : g === 3 ? 'great-grandparents’' : (g - 2) + '× great-grandparents’';
-    return base;
+  function genName(g) {      // the generation, said of the person it is counted from
+    var who = KNOWN ? 'your ' : twoNames(ROOT) + '’s ';
+    return who + (g === 0 ? 'own' : g === 1 ? 'parents’' : g === 2 ? 'grandparents’' : g === -1 ? 'children’s' : g === -2 ? 'grandchildren’s' :
+      g < 0 ? 'great-grandchildren’s' : g === 3 ? 'great-grandparents’' : g === 4 ? 'great-great-grandparents’' : (g - 2 === 3 ? '3rd' : (g - 2) + 'th') + ' great-grandparents’');
   }
   function mapPeople() {
     var m = genMap(), full = st.g0 <= mapRange()[0] && st.g1 >= mapRange()[1];
@@ -914,7 +914,7 @@
   }
   function mapWords(d) {
     var r = mapRange(), years = d.ids.map(K.year).filter(Boolean).sort(function (a, b) { return a - b; }), placed = d.list.reduce(function (n, p) { return n + p.n; }, 0);
-    var who = st.g0 <= r[0] && st.g1 >= r[1] ? 'All generations' : st.g0 === st.g1 ? genName(st.g0) + ' generation' : genName(st.g0) + ' to ' + genName(st.g1) + ' generations';
+    var who = st.g0 <= r[0] && st.g1 >= r[1] ? 'All generations' : st.g0 === st.g1 ? genName(st.g0) + ' generation' : 'from ' + genName(st.g0) + ' generation to ' + genName(st.g1);
     who = who.charAt(0).toUpperCase() + who.slice(1);
     return '<b>' + esc(who) + '</b>' + (years.length ? ', born ' + years[0] + (years.length > 1 ? ' to ' + years[years.length - 1] : '') : '') + '. ' + placed + ' placed in ' + d.list.length + ' towns' +
       '<span class="dim">' + (d.vague ? '; ' + d.vague + ' with no town named' : '') + (d.none ? '; ' + d.none + ' with no place recorded' : '') + '</span>';
@@ -1092,7 +1092,7 @@
     K.ids.forEach(function (id) { todos(id).forEach(function (t) { wanted.push({ id: id, text: t, gen: rootAnc.has(id) ? rootAnc.get(id).gen : 99 }); }); });
     wanted.sort(function (x, y) { return x.gen - y.gen || P[x.id].name.localeCompare(P[y.id].name); });
     var wantedHTML = '<h2><b class="todo-i">i</b> To look up</h2><p class="lede">What is wanted for each person, from their record. Direct ancestors first. A person with this mark in the tree has an entry here.</p>' +
-      (wanted.length ? '<table><thead><tr><th>Person</th><th>To ' + (KNOWN ? 'you' : esc(first(ROOT))) + '</th><th>Wanted</th></tr></thead><tbody>' + wanted.map(function (w) {
+      (wanted.length ? '<table><thead><tr><th>Person</th><th>To ' + (KNOWN ? 'you' : esc(twoNames(ROOT))) + '</th><th>Wanted</th></tr></thead><tbody>' + wanted.map(function (w) {
         return '<tr><td style="white-space:nowrap">' + linkLife(w.id) + '</td><td class="dim" style="white-space:nowrap">' + esc(relTo(w.id)) + '</td><td>' + linkNames(esc(w.text), w.id) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="empty-note">Nothing listed.</p>');
     return wantedHTML + '<h2 style="margin-top:26px">Research queue</h2><p class="lede">The leads kintrace will work, in its own order of chance × value ÷ cost.</p>' +
       (leads.length ? '<table><thead><tr><th>Lead</th><th>Status</th><th class="num">Priority</th><th>Person</th><th>Goal</th><th>Record sets</th></tr></thead><tbody>' + leads.map(function (l) {
