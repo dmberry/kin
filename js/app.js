@@ -676,23 +676,35 @@
   function figureHTML(g) {
     return '<figure class="photo"><a href="#" data-group="' + GROUPS.indexOf(g) + '"><img data-pic="' + GROUPS.indexOf(g) + '" alt="' + esc(g.title || '') + '"></a><figcaption>' + groupCaption(g) + '</figcaption></figure>';
   }
-  function fillPictures() {
-    [].forEach.call(document.querySelectorAll('img[data-pic]:not([src])'), function (im) {
-      var g = GROUPS[+im.getAttribute('data-pic')];
-      if (!g || im.dataset.wait) return;
-      im.dataset.wait = '1';
-      Promise.resolve(picUrl(g)).then(function (u) { im.src = u; }).catch(function () { im.alt = 'This picture could not be opened'; });
-    });
+  function fillPicture(im) {
+    var g = GROUPS[+im.getAttribute('data-pic')];
+    if (!g || im.dataset.wait) return;
+    im.dataset.wait = '1';
+    Promise.resolve(picUrl(g)).then(function (u) { im.src = u; }).catch(function () { im.alt = 'This picture could not be opened'; });
+  }
+  var near = window.IntersectionObserver ? new IntersectionObserver(function (seen) {
+    seen.forEach(function (x) { if (x.isIntersecting) { near.unobserve(x.target); fillPicture(x.target); } });
+  }, { rootMargin: '500px' }) : null;
+  function fillPictures() {      // a picture is fetched as it comes near the screen
+    [].forEach.call(document.querySelectorAll('img[data-pic]:not([src]):not([data-seen])'), function (im) { im.dataset.seen = '1'; if (near) near.observe(im); else fillPicture(im); });
   }
   new MutationObserver(fillPictures).observe(document.body, { childList: true, subtree: true });
   function photosHTML(id) {
     var mine = GROUPS.filter(function (g) { return (g.people || []).indexOf(id) >= 0 || g.by === id; });
     return mine.length ? '<h3>Photographs</h3><div class="docs photos">' + mine.map(figureHTML).join('') + '</div>' : '';
   }
+  // The Photographs tab: grouped by theme, in the order of the family's list, with a row of links to each theme.
   V.photos = function () {
-    return '<h2>Photographs</h2><p class="lede">Every photograph of more than one person, and of places. ' + GROUPS.length + ' held. A photograph also appears on the page of each person named in it.</p>' +
-      (GROUPS.length ? '<div class="docs photos gallery">' + GROUPS.map(figureHTML).join('') + '</div>' : '<p class="empty-note">None yet.</p>');
+    var themes = [], at = {};
+    GROUPS.forEach(function (g) { var t = g.theme || 'Others'; if (!at[t]) themes.push(at[t] = { name: t, list: [] }); at[t].list.push(g); });
+    return '<h2>Photographs</h2><p class="lede">' + GROUPS.length + ' held. A photograph also appears on the page of each person named in it.</p>' +
+      (themes.length > 1 ? '<p class="themes">' + themes.map(function (t, i) { return '<a class="chip record" href="#" data-theme="' + i + '">' + esc(t.name) + ' <span class="dim">' + t.list.length + '</span></a>'; }).join('') + '</p>' : '') +
+      (themes.map(function (t, i) { return '<h3 class="theme" id="theme-' + i + '">' + esc(t.name) + ' <span class="dim">' + t.list.length + '</span></h3><div class="docs photos gallery">' + t.list.map(figureHTML).join('') + '</div>'; }).join('') || '<p class="empty-note">None yet.</p>');
   };
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('[data-theme]'), h = a && document.getElementById('theme-' + a.getAttribute('data-theme'));
+    if (h) { e.preventDefault(); h.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  });
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('[data-group]');
     if (!a || !GROUPS[+a.getAttribute('data-group')]) return;
