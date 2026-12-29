@@ -22,7 +22,7 @@
   var code = offered.indexOf(saved) >= 0 ? saved : offered[0], pack = PACKS[code] || null;
   document.documentElement.lang = pack && pack.html || code;
 
-  var words = pack ? pack.words || {} : {}, missed = {};
+  var words = pack ? Object.assign({}, pack.words) : {}, missed = {};
   var rules = pack ? (pack.rules || []).map(function (r) { return [new RegExp('^(?:' + r[0] + ')$', r[2] || ''), r[1]]; }) : [];
   // One piece of text. In a rule's wording $1 is what the first bracket caught, and {$1} is that text translated in turn.
   function core(s) {
@@ -64,7 +64,10 @@
     element(node);
     for (var c = node.firstChild; c; c = c.nextSibling) walk(c);
   }
-  window.KinLang = { code: code, offered: offered, t: t, missed: missed };
+  // A family's own list of words (family/translations/<code>.json) is looked at before the pack's: a source type
+  // or a fact name of the family's own making gets its wording there.
+  function add(more) { if (pack && more) Object.keys(more).forEach(function (k) { words[k] = more[k]; }); }
+  window.KinLang = { code: code, offered: offered, t: t, missed: missed, add: add };
 
   // The switch: the languages by their own names. Two or three are buttons side by side, more are a list.
   function name(c) { return c === 'en' ? 'English' : PACKS[c].name || c; }

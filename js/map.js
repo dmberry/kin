@@ -24,6 +24,25 @@
       '<div class="km-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div>';
     var tiles = el.children[0], marks = el.children[1], held = {};
 
+    // One tile. A tile the server has not drawn lately can fail or be slow the first time it is asked for, which left
+    // the map grey until something made it draw again: a tile that fails is asked for again, four times in all.
+    var asked = {};
+    function fetchTile(key, url) {
+      asked[key] = (asked[key] || 0) + 1;
+      var im = held[key] = new Image();
+      im.alt = '';
+      im.draggable = false;
+      im.onerror = function () {
+        if (held[key] !== im) return;
+        var left = im.style.left, top = im.style.top;
+        im.remove();
+        delete held[key];
+        if (asked[key] < 4) setTimeout(function () { if (!held[key] && el.isConnected) { var again = fetchTile(key, url); again.style.left = left; again.style.top = top; } }, 1200 * asked[key]);
+      };
+      tiles.appendChild(im);
+      im.src = url;
+      return im;
+    }
     function draw() {
       var w = el.clientWidth, h = el.clientHeight, z = view.z;
       if (!w || !h) return;
@@ -31,14 +50,10 @@
       for (var tx = Math.floor(ox / T); tx <= Math.floor((ox + w) / T); tx++) {
         for (var ty = Math.max(0, Math.floor(oy / T)); ty <= Math.min(n - 1, Math.floor((oy + h) / T)); ty++) {
           var key = z + '/' + tx + '/' + ty, im = held[key];
-          if (!im) {
-            im = held[key] = new Image();
-            im.alt = '';
-            im.draggable = false;
-            im.src = 'https://tile.openstreetmap.org/' + z + '/' + ((tx % n) + n) % n + '/' + ty + '.png';
-            tiles.appendChild(im);
-          }
-          im.style.transform = 'translate(' + Math.round(tx * T - ox) + 'px,' + Math.round(ty * T - oy) + 'px)';
+          if (!im && (asked[key] || 0) < 4) im = fetchTile(key, 'https://tile.openstreetmap.org/' + z + '/' + ((tx % n) + n) % n + '/' + ty + '.png');
+          if (!im) continue;
+          im.style.left = Math.round(tx * T - ox) + 'px';
+          im.style.top = Math.round(ty * T - oy) + 'px';
           keep[key] = true;
         }
       }
@@ -92,6 +107,8 @@
       view = { z: z, lon: (c + d) / 2, lat: latAt((py(a, z) + py(b, z)) / 2, z) };
       draw();
     };
+    // the box can be given its size, or a new one, after the map is first drawn
+    if (window.ResizeObserver) new ResizeObserver(function () { draw(); }).observe(el);
     el.addEventListener('pointerdown', function (e) {
       if (e.button || e.target.closest('.km-zoom, .km-credit')) return;
       drag = { x: e.clientX, y: e.clientY, cx: px(view.lon, view.z), cy: py(view.lat, view.z), moved: false, mark: e.target.closest('.km-mark') };

@@ -116,7 +116,9 @@ ol.line { margin: 0; padding-left: 20px; }
 ol.line li { padding: 1px 0; }
 
 /* pedigree */
-.ped-wrap { overflow-x: auto; padding: 4px 2px 6px; }
+/* The chart is as wide and as tall as it needs. The page scrolls both ways to show it: a box of its own that scrolled
+   sideways kept an iPhone's finger, and the page could not be moved down. */
+.ped-wrap { padding: 4px 2px 6px; }
 .ped { position: relative; }
 .ped > svg { position: absolute; left: 0; top: 0; pointer-events: none; }
 .ped > svg path { fill: none; stroke: var(--faint); stroke-width: 1; }
@@ -390,10 +392,13 @@ h3.theme .dim { font-weight: 400; font-size: 12px; }
 .fan text.c { font-size: 13px; }
 
 /* maps */
-.kmap { position: relative; overflow: hidden; background: #e8e6e0; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.kmap { position: relative; overflow: hidden; isolation: isolate; -webkit-transform: translateZ(0); transform: translateZ(0); background: #e8e6e0; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 .kmap:active { cursor: grabbing; }
-.km-tiles { position: absolute; inset: 0; filter: grayscale(.55) brightness(1.04) contrast(.94); }
-:root[data-theme="dark"] .km-tiles { filter: invert(1) hue-rotate(180deg) grayscale(.6) brightness(.85); }
+/* Each tile is toned and placed by its own left and top. A toned layer of moved tiles under rounded, clipped corners
+   stayed unpainted in Safari until something made the map draw again. */
+.km-tiles { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.km-tiles img { filter: grayscale(.55) brightness(1.04) contrast(.94); }
+:root[data-theme="dark"] .km-tiles img { filter: invert(1) hue-rotate(180deg) grayscale(.6) brightness(.85); }
 .km-tiles img { position: absolute; left: 0; top: 0; width: 256px; height: 256px; max-width: none; pointer-events: none; }
 .km-marks { position: absolute; inset: 0; width: 100%; height: 100%; }
 .km-mark { cursor: pointer; outline: none; }

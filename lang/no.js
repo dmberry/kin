@@ -165,11 +165,27 @@
     ', next to': ', ved siden av', '. In the picture:': '. På bildet:', '. In the picture: not yet identified.': '. På bildet: ennå ikke identifisert.',
     'all': 'alle', 'and': 'og', 'both sides': 'begge sider', 'baptised': 'døpt', 'baptism': 'dåp', 'census': 'folketelling', 'cremated': 'kremert', 'death': 'dødsfall',
     'marriage': 'ekteskap', 'birth': 'fødsel', 'index': 'register', 'probate': 'skifte', 'service': 'tjeneste', 'photograph': 'fotografi', 'other': 'annet',
-    'open': 'åpne', 'tree': 'tre', 'people': 'personer', 'direct ancestors': 'direkte aner', 'earliest birth year': 'tidligste fødselsår', 'female': 'kvinne',
+    'open': 'åpen', 'done': 'ferdig', 'dropped': 'lagt bort', 'needs_human': 'trenger en person', 'tree': 'tre', 'people': 'personer', 'direct ancestors': 'direkte aner', 'earliest birth year': 'tidligste fødselsår', 'female': 'kvinne',
     'male': 'mann', 'not known': 'ukjent', 'mother not known': 'mor ukjent', 'father not known': 'far ukjent', 'not in the tree': 'ikke i treet',
     'possible parent, not proved': 'mulig forelder, ikke bevist', 'related by marriage': 'i slekt gjennom ekteskap',
     'hover for details, click to hold them open': 'hold pekeren over for detaljer, klikk for å holde dem åpne',
     'line continues, click to follow': 'linjen fortsetter, klikk for å følge den', 'line stops here': 'linjen stopper her',
+    // kinds of source
+    'birth index': 'fødselsregister', 'death index': 'dødsregister', 'marriage index': 'ekteskapsregister', 'certificate': 'attest', 'civil-birth': 'fødselsattest',
+    'civil-death': 'dødsattest', 'civil-marriage': 'vielsesattest', 'military': 'militært', 'newspaper': 'avis', 'oral history': 'muntlig overlevering',
+    'parish register': 'kirkebok', 'published list': 'trykt liste', 'advertisement': 'annonse', 'research report': 'forskningsrapport', 'printed pamphlet': 'trykt hefte',
+    'official notice': 'offisiell kunngjøring', 'council report': 'kommunal rapport', 'listed building entry': 'oppføring i fredningsregister',
+    'census transcript': 'avskrift av folketelling', 'letter': 'brev', 'book': 'bok', 'website': 'nettsted', 'will': 'testamente', 'gravestone': 'gravstein',
+    'directory': 'adressebok', 'map': 'kart', 'family': 'familie', 'family tree': 'slektstre', 'court record': 'rettsprotokoll', 'land record': 'eiendomsdokument',
+    'tax list': 'skatteliste', 'emigration record': 'emigrantprotokoll', 'farm book': 'bygdebok', 'bygdebok': 'bygdebok',
+    // more of the page's own wording
+    'job: unknown': 'yrke: ukjent', 'living': 'lever', 'no citation': 'ingen henvisning', 'cites at least one record set': 'viser til minst én kildesamling',
+    'hide a branch,': 'skjul en gren,', 'bring it back': 'hent den tilbake', '. Connected with:': '. Knyttet til:',
+    'Father too old': 'Far for gammel', 'Father too young': 'Far for ung', 'Mother too old': 'Mor for gammel', 'Mother too young': 'Mor for ung',
+    'What is wanted for each person, from their record. Direct ancestors first. A person with this mark in the tree has an entry here.':
+      'Hva som ønskes for hver person, ut fra oppføringen deres. Direkte aner først. En person med dette merket i treet har en oppføring her.',
+    'you': 'deg', 'Father, possibly': 'Far, muligens', 'Mother, possibly': 'Mor, muligens',
+    'To you': 'Til deg', 'How you are related': 'Hvordan du er i slekt',
     'Kin bench': 'Kin bench', 'OpenStreetMap': 'OpenStreetMap', 'i': 'i', '+10s': '+10s', '+1m': '+1m', '−10s': '−10s'
   },
   rules: [
@@ -190,6 +206,32 @@
       return (m[1] ? m[1] + ': ' : '') + m[2].replace(/[a-z]+/g, function (w) { return did[w] || w; });
     }],
     ['(.+) ([▲▼])', '{$1} $2'],
+    // dates the page writes out: "10 November 1868", alone or before a place
+    ['((?:c\\. |about )?)(\\d{1,2}) (January|February|March|April|May|June|July|August|September|October|November|December) (\\d{4})((?:, .*)?)', function (m) {
+      var month = { January: 'januar', February: 'februar', March: 'mars', April: 'april', May: 'mai', June: 'juni', July: 'juli', August: 'august', September: 'september',
+        October: 'oktober', November: 'november', December: 'desember' }[m[3]];
+      return (m[1] ? 'ca. ' : '') + m[2] + '. ' + month + ' ' + m[4] + m[5];
+    }],
+    ['(\\d+) of (\\d+), (both sides|father\'s side|mother\'s side)(?:; first (\\d+) shown)?', function (m) { return m[1] + ' av ' + m[2] + ', ' + side(m[3]) + (m[4] ? '; de første ' + m[4] + ' vises' : ''); }],
+    ['(\\d+) raised, (both sides|father\'s side|mother\'s side)', function (m) { return m[1] + ' meldt, ' + side(m[2]); }],
+    ['(\\d+) census pages?, (both sides|father\'s side|mother\'s side)', function (m) { return m[1] + (m[1] === '1' ? ' folketellingsside, ' : ' folketellingssider, ') + side(m[2]); }],
+    ['(\\d+) held\\. A photograph also appears on the page of each person named in it\\.', '$1 i samlingen. Et fotografi vises også på siden til hver person som er navngitt på det.'],
+    ['(Father|Mother) of (.+): not in the tree', function (m) { return (m[1] === 'Father' ? 'Far' : 'Mor') + ' til ' + m[2] + ': ikke i treet'; }],
+    ['How (.+) is related', 'Hvordan $1 er i slekt'],
+    ['You: (.+)', 'Du: $1'],
+    ['You are (.+)\\. Click to change', 'Du er $1. Klikk for å endre'],
+    ['You are (.+)\\.', 'Du er $1.'],
+    ['(\\d+) facts?', function (m) { return m[1] + (m[1] === '1' ? ' opplysning' : ' opplysninger'); }],
+    ['(\\d+) sources?', function (m) { return m[1] + (m[1] === '1' ? ' kilde' : ' kilder'); }],
+    ['To (.+)', 'Til $1'],
+    ['also (.+)', 'også $1'],
+    ['(.+), folio (\\w+), page (\\w+)', '$1, folio $2, side $3'],
+    ['(.*)\\. Taken(?:, (.+),)? by', function (m) { return m[1] + '. Tatt' + (m[2] ? ', ' + m[2] + ',' : '') + ' av'; }],
+    // what a check found: "mother X born 1786, child born 1790 (4)", "X born 1880,", "father X died 1871, child born 1900"
+    ['((?:(father|mother) )?.*?) ?(born|died) (\\d{4})(?:, child born (\\d{4}))?((?: \\(-?\\d+\\))?,?)', function (m) {
+      var who = m[1].replace(/^(father|mother)\b/, function (x) { return x === 'father' ? 'far' : 'mor'; });
+      return (who ? who + ' ' : '') + (m[3] === 'born' ? 'født ' : 'død ') + m[4] + (m[5] ? ', barn født ' + m[5] : '') + m[6];
+    }],
     ['in (\\w+), as written', function (m) {
       var name = { English: 'engelsk', Norwegian: 'norsk', Swedish: 'svensk', Danish: 'dansk', German: 'tysk', French: 'fransk', Dutch: 'nederlandsk', Polish: 'polsk', Ukrainian: 'ukrainsk' }[m[1]];
       return 'på ' + (name || m[1]) + ', som skrevet';
