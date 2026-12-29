@@ -11,7 +11,7 @@
   var K = window.KinEngine(D), P = K.people, S = K.sources, TREE_ROOT = K.root && P[K.root] ? K.root : K.ids[0], START = D.start && P[D.start] ? D.start : TREE_ROOT;
   // ROOT is the person relationships are stated from: the one the viewer picked with "This is me" (kept in this
   // browser), or the tree's own root. KNOWN says whether a viewer has picked. Until then nobody is taken to be
-  // "you" and the person is named in full: "David Berry's great-uncle".
+  // "you" and the person is named in full: "Eve Stone's great-uncle".
   var picked = null;
   try { picked = localStorage.getItem('kin.me'); } catch (err) { /* private browsing */ }
   var ROOT = picked && P[picked] ? picked : TREE_ROOT, KNOWN = !!(picked && P[picked]);
@@ -47,7 +47,7 @@
   function link(id, text) { return P[id] ? '<a href="' + href({ tab: 'person', p: id }) + '">' + esc(text || P[id].name) + '</a>' : esc(text || id); }
   // Names in running text become links to the person's page. A name is read in the setting of the person
   // whose record the text belongs to: their relatives out to three steps, the nearest first, so that
-  // "John Berry" on Albert's page is his own grandfather and not another of the name.
+  // "Ben Stone" on Cal's page is his own grandfather and not another of the name.
   var nameCache = {};
   function nameKeys(pid) {
     var p = P[pid], parts = p.name.split(/\s+/), keys = [p.name];
@@ -982,9 +982,11 @@
     var was = mapView;
     show();
     if (was) m.view(was);
-    else {      // open on the Midlands, where nearly everyone is; Show all takes in the rest
-      var home = data.list.filter(function (p) { return p.lat > 51.7 && p.lat < 52.9 && p.lon > -2.7 && p.lon < -1; });
-      m.fit(home.length ? home : data.list);
+    else {      // open on the district most of the people are in; Show all takes in the rest
+      var mid = function (k) { var v = data.list.map(function (p) { return p[k]; }).sort(function (a, b) { return a - b; }); return v[v.length >> 1]; };
+      var la = mid('lat'), lo = mid('lon');
+      var home = data.list.filter(function (p) { return Math.abs(p.lat - la) < 0.6 && Math.abs(p.lon - lo) < 0.85; });
+      m.fit(home.length * 2 >= data.list.length ? home : data.list);
     }
   }
   // One person's places, in the order they come in the life: the towns their facts name, best evidence first, each marked once.
@@ -1051,9 +1053,9 @@
   }
   // two spellings or word orders of one burial ground fall together: the words, less the county and filler, in alphabetical order
   function groundKey(g) {
-    var skip = { england: 1, warwickshire: 1, worcestershire: 1, staffordshire: 1, church: 1, parish: 1, the: 1, and: 1, of: 1 };
+    var skip = { england: 1, scotland: 1, wales: 1, ireland: 1, church: 1, parish: 1, the: 1, and: 1, of: 1 };
     return g.toLowerCase().replace(/\bsaint\b|\bst\.?(?=\s)/g, 'st').replace(/bartholemew/g, 'bartholomew').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/)
-      .filter(function (w, i, all) { return w && !skip[w] && all.indexOf(w) === i; }).sort().join(' ');
+      .filter(function (w, i, all) { return w && !skip[w] && !/shire$/.test(w) && all.indexOf(w) === i; }).sort().join(' ');
   }
   V.burials = function () {
     var list = K.ids.filter(inScope), groups = {}, order = [], without = [];

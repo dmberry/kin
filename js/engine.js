@@ -310,8 +310,8 @@
     }
     function surnames(list) { return tally(list, function (id) { return P[id].surname; }); }
 
-    // Where on the map a place in the records is: the first town its text names, so "42 Thorp Street, Birmingham" is
-    // Birmingham. A town's name inside a street or district ("Oldbury Road", "Banbury registration district") does not count.
+    // Where on the map a place in the records is: the first town its text names, so "7 Mill Street, Sheffield" is
+    // Sheffield. A town's name inside a street or district ("Barnsley Road", "Thirsk registration district") does not count.
     var TOWNS = (data.towns || []).map(function (t) {
       return { name: t[0], lat: t[1], lon: t[2], re: new RegExp("(?<![A-Za-z'])(?:" + t[3] + ")(?![A-Za-z])(?! (?:Road|Rd|Street|St|Lane|Avenue|Terrace|Villas|Close|Cres[cs]?ent|Drive|Grove|Court|Passage|Hospital|Workhouse|Union|registration|district)\\b)", 'i') };
     }), townCache = {};
@@ -342,12 +342,20 @@
     // her husband, and otherwise a person with their father, then their mother. Nothing is said of the living.
     var CLASSES = [
       ['Professional', /professor|doctor|surgeon|solicitor|clergy|vicar|rector|vicar of|fellow|curate|ordained|architect|barrister|teacher|schoolmaster|programmer|accountant/],
-      ['Lower middle class', /\bdealer|shopkeeper|lecturer|master (?:boot|builder|baker)|merchant\b|grocer\b|publican|victualler|clerk|manager|maltster|malster|farmer|yeoman|own (?:account|polishing)|inspector/],
+      ['Lower middle class', /\bdealer|shopkeeper|lecturer|master (?:boot|builder|baker)|merchant\b|grocer\b|publican|victualler|clerk|manager|maltster|malster|farmer|yeoman|own account|inspector/],
       ['Farm labouring class', /agricultural lab|farm lab|ag\.? lab|plough/],
       ['Unskilled working class', /labourer|navvy|coal heaver|dirt washer|charwoman|charring|sweeper|hawker/],
-      ['Semi-skilled working class', /warehouse|stoker|waggoner|wagoner|(?<!engine )driver|delivering|delivery|remov|took up tram|fitter's works|engine fitter's|riveter's assistant|rivet heater|ironworker as a boy|drayman|servant|laundry|laundress|packer|porter|press worker|wrapper|café|fettler|motorman|carter|machine tool|solderer|bamboo|council worker|boot binder|capstan|driller|button|cycle trade|cycle worker|works in iron|worker at a/],
+      ['Semi-skilled working class', /warehouse|stoker|waggoner|wagoner|(?<!engine )driver|delivering|delivery|remov|riveter's assistant|rivet heater|drayman|servant|laundry|laundress|packer|porter|press worker|wrapper|café|fettler|motorman|carter|machine tool|solderer|council worker|boot binder|capstan|driller|button|cycle trade|cycle worker/],
       ['Skilled working class', /\w/]], RANK = { 'Professional': 5, 'Lower middle class': 4, 'Skilled working class': 3, 'Semi-skilled working class': 2, 'Farm labouring class': 1.5, 'Unskilled working class': 1 };
-    function jobClass(job) { var j = String(job || '').toLowerCase().trim(); if (!j || /^(scholar|student|a-level|university student|at school|unpaid|retired)/.test(j)) return null; return CLASSES.filter(function (c) { return c[1].test(j); })[0][0]; }
+    // A family's own wording for a job that the rules above would put in the wrong group is in its records
+    // (family/jobs.json: a class, and the phrases that mean it) and is looked at first.
+    var OWN = data.jobs || {};
+    function jobClass(job) {
+      var j = String(job || '').toLowerCase().trim(), own = null;
+      if (!j || /^(scholar|student|a-level|university student|at school|unpaid|retired)/.test(j)) return null;
+      Object.keys(OWN).forEach(function (c) { if (!own && RANK[c] && (OWN[c] || []).some(function (w) { return j.indexOf(String(w).toLowerCase()) >= 0; })) own = c; });
+      return own || CLASSES.filter(function (c) { return c[1].test(j); })[0][0];
+    }
     function ownClass(id) {
       var p = P[id], jobs = (p.facts || []).filter(function (f) { return f[0] === 'Occupation' && f[2] !== 'H'; }).map(function (f) { return f[1]; }), n = {}, best = null;
       if (!jobs.length && p.occ) jobs = p.occ.split(/,\s*(?:later )?/);
