@@ -9,23 +9,29 @@
 
   // A family's records are written in one language (`records:` in kin.yaml) and may carry the same text in others:
   // sections named "Story (en)", a table "Translations (en)" for the wording of facts, title_en on a source, and
-  // the family's own list of recurring words (family/translations/en.json). Read in another language, a record
-  // shows its translation where it has one and the text as written where it has not; `asWritten` notes which.
+  // the family's own list of recurring words (family/translations/en.json). A section may also exist only in a
+  // language of its own ("Story (sv)", for text kept as its source has it). A visitor is shown each piece in their
+  // language where the record has it, and otherwise as written; `asWritten` notes which language that is.
   function inLanguage(D) {
     var view = window.KinLang ? window.KinLang.code : 'en', from = D.records || 'en';
-    if (view === from) return;
-    var words = (D.words || {})[view] || {};
+    var words = view === from ? {} : (D.words || {})[view] || {};
     Object.keys(D.people).forEach(function (id) {
-      var p = D.people[id], own = (p.tr || {})[view] || {}, map = own.map || {};
+      var p = D.people[id], all = p.tr || {}, own = view === from ? {} : all[view] || {}, map = own.map || {};
       function put(s) { return s == null ? s : map[s] || words[s] || s; }
       p.asWritten = {};
-      ['story', 'findings', 'open'].forEach(function (k) { if (own[k]) p[k] = own[k]; else if (p[k]) p.asWritten[k] = 1; });
+      ['story', 'findings', 'open'].forEach(function (k) {
+        if (own[k]) { p[k] = own[k]; return; }
+        if (p[k]) { if (view !== from) p.asWritten[k] = from; return; }
+        var other = Object.keys(all).filter(function (c) { return all[c][k]; })[0];      // only in a language of its own
+        if (other) { p[k] = all[other][k]; if (other !== view) p.asWritten[k] = other; }
+      });
+      if (view === from) return;
       p.occ = put(p.occ); p.notable = put(p.notable); p.rel = put(p.rel);
       (p.facts || []).forEach(function (f) { f[1] = put(f[1]); f[4] = put(f[4]); });
     });
+    if (view === from) return;
     Object.keys(D.sources || {}).forEach(function (sid) { var s = D.sources[sid], own = (s.tr || {})[view] || {}; if (own.title) s.title = own.title; });
     (D.groups || []).forEach(function (g) { g.title = words[g.title] || g.title; g.note = words[g.note] || g.note; });
-    D.writtenIn = from;
   }
   function start(D) {
   inLanguage(D);
@@ -334,7 +340,13 @@
     K.ancestors(start).forEach(function (e) { if (e.gen + 1 > depth) depth = e.gen + 1; });   // how far back this person's lines go
     var gens = st.gens == null ? depth : Math.max(1, Math.min(st.gens, depth)), BH = 54, SH = 21, STUB = 18, VG = 5, GAP = 14;
     var avail = Math.max(320, main.clientWidth - 40);
-    var W = Math.max(92, Math.min(210, Math.floor((avail - (gens - 1) * GAP) / gens)));
+    // A box is as wide as the window allows, and never narrower than the family's names need on two lines: where names
+    // run long (a patronymic and a farm) the chart scrolls sideways before it cuts them.
+    var lens = K.ids.map(function (id) { return (P[id].name || '').length; }).sort(function (x, y) { return x - y; });
+    var need = Math.max(104, Math.min(190, 66 + 3.1 * (lens[Math.floor(lens.length * 0.9)] || 0)));
+    var long = (lens[Math.floor(lens.length * 0.9)] || 0) >= 26;      // long names get a third line, in a taller box
+    if (long) BH = 66;
+    var W = Math.max(need, Math.min(240, Math.floor((avail - (gens - 1) * GAP) / gens)));
     var nodes = [], deepest = 0;
     // each node's height: its own box with its brothers and sisters under it, or its parents' two blocks, whichever is taller
     function measure(id, g) {
@@ -400,7 +412,7 @@
       tlink('fan', 'Fan chart of this person', href({ tab: 'fan' })) + tlink('card', 'Open this person', href({ tab: 'person' }));
     return (note ? '<p class="dim small">' + note.trim() + '</p>' : '') +
       strip('Children', kids) + (st.sibs ? '' : strip('Brothers and sisters', sibs)) + strip('Married', sp) +
-      '<div class="ped-wrap"><div class="ped' + (W < 135 ? ' narrow' : '') + '" style="width:' + Math.max(width, right) + 'px;height:' + height + 'px"><svg width="' + Math.max(width, right) + '" height="' + height + '">' + paths + '</svg>' + html + '</div></div>' +
+      '<div class="ped-wrap"><div class="ped' + (W < 135 ? ' narrow' : '') + (long ? ' long' : '') + '" style="width:' + Math.max(width, right) + 'px;height:' + height + 'px"><svg width="' + Math.max(width, right) + '" height="' + height + '">' + paths + '</svg>' + html + '</div></div>' +
       '<div class="legend"><span><i style="background:var(--male-soft);border-left:3px solid var(--male)"></i>male</span><span><i style="background:var(--female-soft);border-left:3px solid var(--female)"></i>female</span>' +
       '<span><i style="border-bottom:3px solid var(--maple)"></i>cites only family trees</span>' +
       '<span><i style="border-right:3px solid var(--ultra)"></i>line continues, click to follow</span><span><i style="border-right:3px dotted var(--verm)"></i>line stops here</span><span><i style="border:1px dashed var(--grey)"></i>possible parent, not proved</span><span><b class="fold-key">−</b> hide a branch, <b class="fold-key">+</b> bring it back</span><span><b class="todo-i">i</b> hover for details, click to hold them open</span>' +
@@ -868,7 +880,7 @@
 
   // beside a heading: this text has no translation and is shown in the language it was written in
   var LANGUAGE = { en: 'English', no: 'Norwegian', nb: 'Norwegian', nn: 'Norwegian', sv: 'Swedish', da: 'Danish', de: 'German', fr: 'French', nl: 'Dutch', pl: 'Polish', uk: 'Ukrainian' };
-  function written(p, k) { return p.asWritten && p.asWritten[k] ? ' <span class="as-written">in ' + (LANGUAGE[D.writtenIn] || D.writtenIn) + ', as written</span>' : ''; }
+  function written(p, k) { var c = p.asWritten && p.asWritten[k]; return c ? ' <span class="as-written">in ' + (LANGUAGE[c] || c) + ', as written</span>' : ''; }
   function noSurname(id) {
     var c = K.children(id)[0] || K.spouses(id)[0];
     return P[id].surname ? '' : ' <span class="dim small">' + (P[id].married ? '[maiden name unknown]' : '[surname unknown]' + (c ? ', family of ' + link(c) : '')) + '</span>';

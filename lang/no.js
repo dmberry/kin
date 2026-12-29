@@ -91,6 +91,10 @@
     'record on Ancestry': 'post på Ancestry', 'image': 'bilde',
     // a life
     'Born': 'Født', 'Died': 'Død', 'Lived': 'Bodde', 'Buried': 'Gravlagt', 'Baptised': 'Døpt', 'Married': 'Gift', 'Children': 'Barn', 'Work': 'Arbeid',
+    'Spouse': 'Ektefelle', 'Child': 'Barn', 'Property': 'Eiendom', 'Office': 'Verv', 'Probate': 'Skifte', 'Lease': 'Bygsel', 'Retirement': 'Kår',
+    'Inheritance': 'Arv', 'Migration': 'Flytting', 'Emigration': 'Utvandring', 'Immigration': 'Innvandring', 'Note': 'Merknad', 'Name variant': 'Navnevariant',
+    'Description': 'Beskrivelse', 'Service': 'Tjeneste', 'Military': 'Militærtjeneste', 'Burial': 'Begravelse', 'Baptism': 'Dåp', 'Christening': 'Dåp',
+    'Confirmation': 'Konfirmasjon', 'Will': 'Testamente', 'Engagement': 'Forlovelse', 'Divorce': 'Skilsmisse', 'Fact': 'Opplysning',
     'Religion': 'Religion', 'Occupation': 'Yrke', 'Residence': 'Bosted', 'Census': 'Folketelling', 'Education': 'Utdanning', 'Class': 'Klasse',
     'Birth': 'Fødsel', 'Marriage': 'Ekteskap', 'Death': 'Dødsfall', 'Other': 'Annet', 'Parents': 'Foreldre', 'Grandparents': 'Besteforeldre',
     'Great-grandparents': 'Oldeforeldre', 'Siblings': 'Søsken', 'Brothers and sisters': 'Søsken', 'Or father': 'Eller far', 'Or mother': 'Eller mor',
@@ -180,7 +184,16 @@
     ['Generations shown, of (\\d+) in the tree', 'Generasjoner som vises, av $1 i treet'],
     ['A generation older: (.+) \\(→\\)', 'En generasjon eldre: $1 (→)'],
     ['A generation younger: (.+) \\(←\\)', 'En generasjon yngre: $1 (←)'],
+    // what a person did at a place, on a map: "born 1790; died 1868", alone or after the place's name
+    ['(?:(.+): )?((?:born|baptised|lived|school|worked|served|married|died|buried)(?: \\d[\\d, ]*)?(?:; (?:born|baptised|lived|school|worked|served|married|died|buried)(?: \\d[\\d, ]*)?)*)', function (m) {
+      var did = { born: 'født', baptised: 'døpt', lived: 'bodde', school: 'skole', worked: 'arbeidet', served: 'tjenestegjorde', married: 'gift', died: 'død', buried: 'gravlagt' };
+      return (m[1] ? m[1] + ': ' : '') + m[2].replace(/[a-z]+/g, function (w) { return did[w] || w; });
+    }],
     ['(.+) ([▲▼])', '{$1} $2'],
+    ['in (\\w+), as written', function (m) {
+      var name = { English: 'engelsk', Norwegian: 'norsk', Swedish: 'svensk', Danish: 'dansk', German: 'tysk', French: 'fransk', Dutch: 'nederlandsk', Polish: 'polsk', Ukrainian: 'ukrainsk' }[m[1]];
+      return 'på ' + (name || m[1]) + ', som skrevet';
+    }],
     ['(\\d+)× great-grandparents', function (m) { return (+m[1] > 2 ? (m[1] - 1) + '× ' : '') + 'tippoldeforeldre'; }],
     ['(\\d+) of (\\d+)', '$1 av $2'],
     ['→ (.+)', '→ {$1}'],

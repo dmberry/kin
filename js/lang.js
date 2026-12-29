@@ -5,7 +5,8 @@
  * language: `words` for a whole piece of text, and `rules` for text with a name or a number in it, or text
  * such as a relationship that the pack works out. This file
  * puts the pack's wording in place of the English as the page is drawn. Text from the family's records
- * (stories, notes, the wording of facts) is left as it was written.
+ * (stories, notes, the wording of facts) is left as it was written: a story or a note is not looked at at all,
+ * so a word such as "and" between two names in it stays as its writer put it.
  *
  * window.KIN_LANGS lists the languages a family's page offers, the first being the one it opens in; it comes
  * from `languages:` in the family's kin.yaml. With one language there is no switch. A visitor's choice is
@@ -49,7 +50,7 @@
       if (v && was[ATTRS[i]] !== v) { var n = t(v); was[ATTRS[i]] = n; done.set(el, was); if (n !== v) el.setAttribute(ATTRS[i], n); }
     }
   }
-  function kept(el) { return !el || /^(SCRIPT|STYLE|TEXTAREA|CODE|DATALIST|OPTION)$/.test(el.nodeName) || (el.closest && el.closest('[data-own-words]')); }
+  function kept(el) { return !el || /^(SCRIPT|STYLE|TEXTAREA|CODE|DATALIST|OPTION)$/.test(el.nodeName) || (el.closest && el.closest('[data-own-words], .story, .findings')); }
   function walk(node) {
     if (node.nodeType === 3) {
       if (kept(node.parentNode)) return;
