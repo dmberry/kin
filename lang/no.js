@@ -185,6 +185,7 @@
     'What is wanted for each person, from their record. Direct ancestors first. A person with this mark in the tree has an entry here.':
       'Hva som ønskes for hver person, ut fra oppføringen deres. Direkte aner først. En person med dette merket i treet har en oppføring her.',
     'you': 'deg', 'Father, possibly': 'Far, muligens', 'Mother, possibly': 'Mor, muligens',
+    'Size of the tree': 'Størrelse på treet', 'Smaller': 'Mindre', 'Larger': 'Større',
     'To you': 'Til deg', 'How you are related': 'Hvordan du er i slekt',
     'Kin bench': 'Kin bench', 'OpenStreetMap': 'OpenStreetMap', 'i': 'i', '+10s': '+10s', '+1m': '+1m', '−10s': '−10s'
   },

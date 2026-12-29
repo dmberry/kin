@@ -339,10 +339,24 @@
   // The pedigree as a tidy tree: a row for each person at the end of a line, parents centred on
   // their own parents, so a line that stops takes one row and the chart is as tall as the lines
   // that are known. Column width is fitted to the window.
+  // The tree's size, kept in this browser: the buttons beside the generations, or two fingers on a touch screen.
+  var ZOOM = Math.max(0.5, Math.min(2.5, +localStorage.getItem('kin.zoom') || 1));
+  function zoomTo(z, redraw) {
+    ZOOM = Math.max(0.5, Math.min(2.5, Math.round(z * 20) / 20));
+    try { localStorage.setItem('kin.zoom', ZOOM); } catch (e) { /* not kept */ }
+    var ped = main.querySelector('.ped');
+    if (redraw) render(true); else if (ped) ped.style.zoom = ZOOM;
+  }
+  var pinch = null;
+  function spread(e) { return Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); }
+  main.addEventListener('touchstart', function (e) { pinch = e.touches.length === 2 && e.target.closest && e.target.closest('.ped-wrap') ? { d: spread(e), z: ZOOM } : null; }, { passive: true });
+  main.addEventListener('touchmove', function (e) { if (pinch && e.touches.length === 2) { e.preventDefault(); zoomTo(pinch.z * spread(e) / pinch.d); } }, { passive: false });
+  main.addEventListener('touchend', function () { if (pinch) { pinch = null; render(true); } });
   V.pedigree = function () {
     var start = chartStart(), depth = 1;
     K.ancestors(start).forEach(function (e) { if (e.gen + 1 > depth) depth = e.gen + 1; });   // how far back this person's lines go
-    var gens = st.gens == null ? depth : Math.max(1, Math.min(st.gens, depth)), BH = 54, SH = 21, STUB = 18, VG = 5, GAP = 14;
+    var small = main.clientWidth < 700;      // a phone: four generations to begin with, and more by the + beside the number
+    var gens = st.gens == null ? (small ? Math.min(depth, 4) : depth) : Math.max(1, Math.min(st.gens, depth)), BH = 54, SH = 21, STUB = 18, VG = 5, GAP = 14;
     var avail = Math.max(320, main.clientWidth - 40);
     // A box is as wide as the window allows, and never narrower than the family's names need on two lines: where names
     // run long (a patronymic and a farm) the chart scrolls sideways before it cuts them.
@@ -411,12 +425,13 @@
     tb.items = '<span class="tgroup">' + tlink('left', y ? 'A generation younger: ' + P[y].name + ' (←)' : 'No one younger in the tree', y && href({ p: y })) +
       tlink('right', o ? 'A generation older: ' + P[o].name + ' (→)' : 'No parents in the tree', o && href({ p: o })) + '</span>' +
       '<span class="tgroup stepper" title="Generations shown, of ' + depth + ' in the tree">' + tbtn('minus', 'Fewer generations', 'data-act="gens-" data-n="' + gens + '"' + (gens <= 1 ? ' disabled' : '')) + '<b>' + (gens >= depth ? 'all' : gens) + '</b>' + tbtn('plus', 'More generations', 'data-act="gens+" data-n="' + gens + '" data-max="' + depth + '"' + (gens >= depth ? ' disabled' : '')) + '</span>' +
+      '<span class="tgroup stepper" title="Size of the tree">' + tbtn('minus', 'Smaller', 'data-act="zoom-"' + (ZOOM <= 0.5 ? ' disabled' : '')) + '<b>' + Math.round(ZOOM * 100) + '%</b>' + tbtn('plus', 'Larger', 'data-act="zoom+"' + (ZOOM >= 2.5 ? ' disabled' : '')) + '</span>' +
       tbtn('sibs', st.sibs ? 'Hide brothers and sisters' : 'Show brothers and sisters', 'data-act="sibs"', st.sibs) +
       tlink('home', 'Back to ' + P[START].name, st.p !== START && href({ p: START })) +
       tlink('fan', 'Fan chart of this person', href({ tab: 'fan' })) + tlink('card', 'Open this person', href({ tab: 'person' }));
     return (note ? '<p class="dim small">' + note.trim() + '</p>' : '') +
       strip('Children', kids) + (st.sibs ? '' : strip('Brothers and sisters', sibs)) + strip('Married', sp) +
-      '<div class="ped-wrap"><div class="ped' + (W < 135 ? ' narrow' : '') + (long ? ' long' : '') + '" style="width:' + Math.max(width, right) + 'px;height:' + height + 'px"><svg width="' + Math.max(width, right) + '" height="' + height + '">' + paths + '</svg>' + html + '</div></div>' +
+      '<div class="ped-wrap"><div class="ped' + (W < 135 ? ' narrow' : '') + (long ? ' long' : '') + '" style="zoom:' + ZOOM + ';width:' + Math.max(width, right) + 'px;height:' + height + 'px"><svg width="' + Math.max(width, right) + '" height="' + height + '">' + paths + '</svg>' + html + '</div></div>' +
       '<div class="legend"><span><i style="background:var(--male-soft);border-left:3px solid var(--male)"></i>male</span><span><i style="background:var(--female-soft);border-left:3px solid var(--female)"></i>female</span>' +
       '<span><i style="border-bottom:3px solid var(--maple)"></i>cites only family trees</span>' +
       '<span><i style="border-right:3px solid var(--ultra)"></i>line continues, click to follow</span><span><i style="border-right:3px dotted var(--verm)"></i>line stops here</span><span><i style="border:1px dashed var(--grey)"></i>possible parent, not proved</span><span><b class="fold-key">−</b> hide a branch, <b class="fold-key">+</b> bring it back</span><span><b class="todo-i">i</b> hover for details, click to hold them open</span>' +
@@ -1255,8 +1270,10 @@
     if (t.dataset.mk) { st.mk = t.dataset.mk; return render(true); }
     if (t.dataset.act) {
       if (t.dataset.act === 'sibs') { st.sibs = !st.sibs; localStorage.setItem('kin.sibs', st.sibs ? '1' : '0'); }
+      else if (t.dataset.act === 'zoom-') return zoomTo(ZOOM - 0.15, true);
+      else if (t.dataset.act === 'zoom+') return zoomTo(ZOOM + 0.15, true);
       else if (t.dataset.act === 'gens-') st.gens = Math.max(1, +t.dataset.n - 1);
-      else st.gens = +t.dataset.n + 1 >= +t.dataset.max ? null : +t.dataset.n + 1;
+      else st.gens = Math.min(+t.dataset.max, +t.dataset.n + 1);
       return render(true);
     }
     if (t.dataset.q != null) { st.q = t.dataset.q; st.direct = false; }
