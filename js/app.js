@@ -1215,6 +1215,10 @@
     var first = !keep && st.tab === 'pedigree' && main.querySelector('.ped > .pbox.focus, .ped > .pbox[style*="left:0px"]');
     if (first) main.scrollTop = Math.max(0, first.offsetTop + first.offsetParent.offsetTop - main.offsetTop - (main.clientHeight - first.offsetHeight) / 2);
     main.scrollLeft = across;
+    // An iPhone still gliding from a flick takes no notice of a position set at once, and the next page opened where the
+    // last one was left: the position is set again when the page has been drawn.
+    var to = main.scrollTop, side = main.scrollLeft;
+    if (!keep && window.requestAnimationFrame) requestAnimationFrame(function () { main.scrollTop = to; main.scrollLeft = side; });
     document.title = (st.tab === 'person' || st.tab === 'pedigree' ? P[st.p].name + ' · ' : '') + 'Kin bench';
     if (keep && keep.id) { var el = document.getElementById(keep.id); if (el) { el.focus(); if (el.setSelectionRange && keep.pos != null) el.setSelectionRange(keep.pos, keep.pos); } }
   }
@@ -1366,7 +1370,7 @@
   main.addEventListener('scroll', hideCard);
   document.addEventListener('click', hideCard);
   var resizeTimer;
-  window.addEventListener('resize', function () { if (st.tab !== 'pedigree') return; clearTimeout(resizeTimer); resizeTimer = setTimeout(function () { render(true); }, 120); });
+  window.addEventListener('resize', function () { if (st.tab !== 'pedigree') return; clearTimeout(resizeTimer); resizeTimer = setTimeout(function () { if (st.tab === 'pedigree') render(true); }, 120); });
   window.addEventListener('hashchange', function () { if (pinned) unpin(); closeSheet(); var was = st.tab; read(); if (was !== st.tab && st.tab !== 'people') st.q = st.tab === 'households' ? '' : st.q; render(); soundShow(); });
   read();
   render();

@@ -22,7 +22,7 @@
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--serif); display: grid; grid-template-rows: auto auto auto 1fr; overflow: hidden; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--serif); display: grid; grid-template-rows: auto auto auto 1fr; grid-template-columns: minmax(0, 1fr); overflow: hidden; }
 a { color: var(--ultra); text-decoration: none; }
 a:hover { text-decoration: underline; }
 button, input, select { font: inherit; color: inherit; }
@@ -445,3 +445,13 @@ h3.theme .dim { font-weight: 400; font-size: 12px; }
 
 /* a family of long names: a third line for the name */
 .ped.long .pbox:not(.sib) .nm { -webkit-line-clamp: 3; }
+
+/* a phone: the top bar wraps and nothing is wider than the screen, so no row is cut off at the right */
+@media (max-width: 760px) {
+  .bar { flex-wrap: wrap; gap: 6px 8px; padding: 6px 10px; }
+  .find { flex: 1 1 110px; width: auto; min-width: 0; margin-left: auto; }
+  .bar .lang button { padding: 0 7px; }
+  nav#tabs, #tabs, .subs { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .tb-items { margin-left: 0; }
+  .stepper b { min-width: 34px; }
+}
