@@ -426,3 +426,14 @@ h3.theme .dim { font-weight: 400; font-size: 12px; }
 .spots ol { flex: 1 1 220px; margin: 0; padding-left: 20px; font-size: 12.5px; }
 .spots li { margin-bottom: 3px; }
 .spots li::marker { font: 600 11px var(--sans); color: var(--ultra); }
+
+/* the language switch, in the top bar */
+.bar .lang { border-color: rgba(255,255,255,0.4); flex: none; }
+.bar .lang button { background: transparent; color: #fff; height: 24px; }
+.bar .lang button + button { border-left-color: rgba(255,255,255,0.4); }
+.bar .lang button:hover { color: #fff; background: rgba(255,255,255,0.14); }
+.bar .lang button.on { background: #fff; color: var(--ultra); }
+.bar select.lang { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,0.4); border-radius: var(--radius); height: 26px; font: 600 12px var(--sans); }
+
+/* beside a heading: text shown in the language of the records, for want of a translation */
+.as-written { font: 500 11px var(--sans); color: var(--grey); letter-spacing: 0; margin-left: 8px; padding: 1px 7px; border: 1px solid var(--rule); border-radius: 10px; vertical-align: middle; white-space: nowrap; }

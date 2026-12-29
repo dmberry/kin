@@ -7,7 +7,28 @@
   'use strict';
   var main = document.getElementById('view');
 
+  // A family's records are written in one language (`records:` in kin.yaml) and may carry the same text in others:
+  // sections named "Story (en)", a table "Translations (en)" for the wording of facts, title_en on a source, and
+  // the family's own list of recurring words (family/translations/en.json). Read in another language, a record
+  // shows its translation where it has one and the text as written where it has not; `asWritten` notes which.
+  function inLanguage(D) {
+    var view = window.KinLang ? window.KinLang.code : 'en', from = D.records || 'en';
+    if (view === from) return;
+    var words = (D.words || {})[view] || {};
+    Object.keys(D.people).forEach(function (id) {
+      var p = D.people[id], own = (p.tr || {})[view] || {}, map = own.map || {};
+      function put(s) { return s == null ? s : map[s] || words[s] || s; }
+      p.asWritten = {};
+      ['story', 'findings', 'open'].forEach(function (k) { if (own[k]) p[k] = own[k]; else if (p[k]) p.asWritten[k] = 1; });
+      p.occ = put(p.occ); p.notable = put(p.notable); p.rel = put(p.rel);
+      (p.facts || []).forEach(function (f) { f[1] = put(f[1]); f[4] = put(f[4]); });
+    });
+    Object.keys(D.sources || {}).forEach(function (sid) { var s = D.sources[sid], own = (s.tr || {})[view] || {}; if (own.title) s.title = own.title; });
+    (D.groups || []).forEach(function (g) { g.title = words[g.title] || g.title; g.note = words[g.note] || g.note; });
+    D.writtenIn = from;
+  }
   function start(D) {
+  inLanguage(D);
   var K = window.KinEngine(D), P = K.people, S = K.sources, TREE_ROOT = K.root && P[K.root] ? K.root : K.ids[0], START = D.start && P[D.start] ? D.start : TREE_ROOT;
   // ROOT is the person relationships are stated from: the one the viewer picked with "This is me" (kept in this
   // browser), or the tree's own root. KNOWN says whether a viewer has picked. Until then nobody is taken to be
@@ -827,17 +848,17 @@
         key('Work', esc(o) || (child(id) ? '' : '<span class="dim">not known</span>')) + key('Class', classHTML(id)) + key('Education', educationHTML(id)) + key('Religion', faithHTML(id)) + '</dl>' +
       '<dl class="kin">' + row(p.fg === 'H' ? 'Father, possibly' : 'Father', p.f && P[p.f] ? [p.f] : []) + row('Or father', cands(p.fc)) +
         row(p.mg === 'H' ? 'Mother, possibly' : 'Mother', p.m && P[p.m] ? [p.m] : []) + row('Or mother', cands(p.mc)) + row('Married', K.spouses(id)) + row('Children', K.children(id)) + row('Siblings', K.siblings(id)) + '</dl></div>' +
-      (p.story ? '<h3>Story</h3><div class="story">' + linkNames(md(p.story), id) + '</div>' : '') +
+      (p.story ? '<h3>Story' + written(p, 'story') + '</h3><div class="story">' + linkNames(md(p.story), id) + '</div>' : '') +
       ((p.facts || []).length ? linkNames(workHTML(p.facts), id) : '') +
       photosHTML(id) +
       docsHTML(srcs) +
       spotsHTML(id) +
       ((p.facts || []).length ? linkNames(lifeHTML(p.facts), id) : '') +
       (houses.length ? '<h3>Households</h3><table><tbody>' + houses.map(houseRow).join('') + '</tbody></table>' : '') +
-      (p.open ? '<h3 id="lookup"><b class="todo-i">i</b> To look up</h3><div class="findings">' + linkNames(md(p.open), id) + '</div>' : '') +
+      (p.open ? '<h3 id="lookup"><b class="todo-i">i</b> To look up' + written(p, 'open') + '</h3><div class="findings">' + linkNames(md(p.open), id) + '</div>' : '') +
       (mine.length ? '<h3>Checks</h3>' + mine.map(function (c) { return '<p><span class="chip ' + c.level + '">' + esc(c.kind) + '</span> ' + linkNames(esc(c.text), c.id) + '</p>'; }).join('') : '') +
       '<div class="pp-foot">' +
-      (p.findings ? '<details><summary>Research notes</summary><div class="findings">' + linkNames(md(p.findings), id) + '</div></details>' : '') +
+      (p.findings ? '<details><summary>Research notes' + written(p, 'findings') + '</summary><div class="findings">' + linkNames(md(p.findings), id) + '</div></details>' : '') +
       (srcs.length ? '<details><summary>Sources <span class="dim">' + srcs.length + '</span></summary><ul class="small">' + srcs.map(function (s) { return '<li>' + esc(s) + ' · ' + esc(S[s].title) + (K.isTree(s) ? ' <span class="chip trees">tree</span>' : '') + '</li>'; }).join('') + '</ul></details>' : '') +
       (path && path.length > 2 ? '<details><summary>How ' + (KNOWN ? 'you are' : esc(twoNames(ROOT)) + ' is') + ' related</summary>' + pathHTML(path) + '</details>' : '') +
       nameLine(id) + '<p class="dim small">' + esc(id) + '</p></div>';
@@ -845,6 +866,9 @@
   function pathHTML(path) { return '<div class="path">' + path.map(function (s, i) { return (i ? '<span class="step">→ ' + esc(s.step) + '</span>' : '') + '<a class="chip" href="' + href({ tab: 'person', p: s.id }) + '">' + esc(P[s.id].name) + '</a>'; }).join('') + '</div>'; }
   function houseRow(h) { return '<tr><td class="num">' + (h.year || '') + '</td><td>' + placed(h.place) + '</td><td class="dim small">' + esc(h.ref) + '</td><td>' + h.members.map(function (m) { return link(m); }).join(', ') + '</td></tr>'; }
 
+  // beside a heading: this text has no translation and is shown in the language it was written in
+  var LANGUAGE = { en: 'English', no: 'Norwegian', nb: 'Norwegian', nn: 'Norwegian', sv: 'Swedish', da: 'Danish', de: 'German', fr: 'French', nl: 'Dutch', pl: 'Polish', uk: 'Ukrainian' };
+  function written(p, k) { return p.asWritten && p.asWritten[k] ? ' <span class="as-written">in ' + (LANGUAGE[D.writtenIn] || D.writtenIn) + ', as written</span>' : ''; }
   function noSurname(id) {
     var c = K.children(id)[0] || K.spouses(id)[0];
     return P[id].surname ? '' : ' <span class="dim small">' + (P[id].married ? '[maiden name unknown]' : '[surname unknown]' + (c ? ', family of ' + link(c) : '')) + '</span>';
