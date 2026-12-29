@@ -18,7 +18,7 @@
 
   function KinMap(el, opt) {
     opt = opt || {};
-    var view = { lat: 52.4, lon: -1.9, z: 8 }, points = [], drag = null, M = {};
+    var view = { lat: 30, lon: 10, z: 2 }, points = [], drag = null, M = {};
     el.classList.add('kmap');
     el.innerHTML = '<div class="km-tiles"></div><svg class="km-marks"></svg><div class="km-zoom"><button type="button" aria-label="Zoom in">+</button><button type="button" aria-label="Zoom out">−</button></div>' +
       '<div class="km-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div>';

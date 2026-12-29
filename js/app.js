@@ -914,16 +914,42 @@
       .filter(function (id) { var g = m.get(id); return full || (g != null && g >= st.g0 && g <= st.g1); });
   }
   function mapRange() { var lo = 0, hi = 0; genMap().forEach(function (g) { lo = Math.min(lo, g); hi = Math.max(hi, g); }); return [lo, hi]; }
-  // The maps keep to Britain and Ireland: one place overseas would shrink the rest to a dot. Places further off are given in words.
-  function inBritain(p) { return p.lat > 49 && p.lat < 61 && p.lon > -11 && p.lon < 2.2; }
+  // The maps keep to the parts of the world the family lived in: one place far off would shrink the rest to a dot.
+  // Towns within about 300 km of one another make a district, by way of the towns between them. A district is
+  // kept if it is the largest or holds a twentieth of the places in the records. Places outside are given in words.
+  var HOME = null;
+  function homeTowns() {
+    if (HOME) return HOME;
+    var at = {}, total = 0;
+    K.ids.forEach(function (id) {
+      [P[id].bp, P[id].dp].concat((P[id].facts || []).filter(function (f) { return SPOT[f[0]] && f[2] !== 'H'; }).map(function (f) { return f[1]; }))
+        .forEach(function (s) { var t = K.locate(s); if (t) { (at[t.name] = at[t.name] || { t: t, n: 0 }).n++; total++; } });
+    });
+    var pts = Object.keys(at).map(function (k) { return at[k]; }), group = pts.map(function (x, i) { return i; });
+    function top(i) { while (group[i] !== i) i = group[i] = group[group[i]]; return i; }
+    function km(a, b) { var y = (a.lat - b.lat) * 111, x = (a.lon - b.lon) * 111 * Math.cos((a.lat + b.lat) * Math.PI / 360); return Math.sqrt(x * x + y * y); }
+    for (var i = 0; i < pts.length; i++) for (var j = i + 1; j < pts.length; j++) if (km(pts[i].t, pts[j].t) < 300) group[top(i)] = top(j);
+    var size = {}, most = 0;
+    pts.forEach(function (x, i) { var g = top(i); size[g] = (size[g] || 0) + x.n; most = Math.max(most, size[g]); });
+    HOME = {};
+    if (!pts.length) K.towns.forEach(function (t) { HOME[t.name] = 1; });      // nobody placed yet: every town the family lists
+    pts.forEach(function (x, i) { var n = size[top(i)]; if (n === most || n * 20 >= total) HOME[x.t.name] = 1; });
+    return HOME;
+  }
+  function inBritain(p) { return !!homeTowns()[p.name]; }
   function mapPoints() {
     var at = {}, none = 0, vague = 0, away = 0, ids = mapPeople();
     ids.forEach(function (id) {
-      var s = P[id][st.mk], t = K.locate(s);
-      if (!t) return s ? vague++ : none++;
-      if (!inBritain(t)) return away++;
-      (at[t.name] = at[t.name] || { lat: t.lat, lon: t.lon, n: 0, name: t.name, ids: [] }).ids.push(id);
-      at[t.name].n++;
+      // Born and Died: the one place in the person's header. Lived: every town their residences and census entries name.
+      var texts = st.mk === 'lv' ? (P[id].facts || []).filter(function (f) { return /^(Residence|Census)$/.test(f[0]) && f[2] !== 'H'; }).map(function (f) { return f[1]; }) : [P[id][st.mk]].filter(Boolean);
+      var found = [], far = 0;
+      texts.forEach(function (s) { var t = K.locate(s); if (t && found.indexOf(t) < 0) found.push(t); });
+      found = found.filter(function (t) { return inBritain(t) || !++far; });
+      if (!found.length) return far ? away++ : texts.length ? vague++ : none++;
+      found.forEach(function (t) {
+        (at[t.name] = at[t.name] || { lat: t.lat, lon: t.lon, n: 0, name: t.name, ids: [] }).ids.push(id);
+        at[t.name].n++;
+      });
     });
     var list = Object.keys(at).map(function (k) { at[k].label = k + ': ' + at[k].n; return at[k]; });
     return { list: list, none: none, vague: vague, away: away, ids: ids };
@@ -933,14 +959,14 @@
     var who = st.g0 <= r[0] && st.g1 >= r[1] ? 'All generations' : st.g0 === st.g1 ? genName(st.g0) + ' generation' : 'from ' + genName(st.g0) + ' generation to ' + genName(st.g1);
     who = who.charAt(0).toUpperCase() + who.slice(1);
     return '<b>' + esc(who) + '</b>' + (years.length ? ', born ' + years[0] + (years.length > 1 ? ' to ' + years[years.length - 1] : '') : '') + '. ' + placed + ' placed in ' + d.list.length + ' towns' +
-      '<span class="dim">' + (d.away ? '; ' + d.away + ' overseas, not on the map' : '') + (d.vague ? '; ' + d.vague + ' with no town named' : '') + (d.none ? '; ' + d.none + ' with no place recorded' : '') + '</span>';
+      '<span class="dim">' + (d.away ? '; ' + d.away + ' far from the rest, not on the map' : '') + (d.vague ? '; ' + d.vague + ' with no town named' : '') + (d.none ? '; ' + d.none + ' with no place recorded' : '') + '</span>';
   }
   V.map = function () {
     var r = mapRange();
     if (st.g0 == null) { st.g0 = r[0]; st.g1 = r[1]; }
     st.g0 = Math.max(r[0], st.g0); st.g1 = Math.min(r[1], st.g1);
     tb.title = '<h2>Map</h2>';
-    tb.items = '<span class="seg" role="group" aria-label="Place shown">' + [['bp', 'Born'], ['dp', 'Died']].map(function (o) { return '<button data-mk="' + o[0] + '"' + (st.mk === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</span>';
+    tb.items = '<span class="seg" role="group" aria-label="Place shown">' + [['bp', 'Born'], ['lv', 'Lived'], ['dp', 'Died']].map(function (o) { return '<button data-mk="' + o[0] + '"' + (st.mk === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</span>';
     function slide(id, v, label) { return '<input type="range" id="' + id + '" min="' + r[0] + '" max="' + r[1] + '" step="1" value="' + v + '" aria-label="' + label + '">'; }
     return '<div class="map-tools"><span class="dim">younger</span><span class="gens">' + '<i class="gens-on"></i>' + slide('g0', st.g0, 'Youngest generation shown') + slide('g1', st.g1, 'Oldest generation shown') + '</span><span class="dim">older</span>' +
       '<span class="map-words" id="map-words"></span><label><input type="checkbox" id="direct"' + (st.direct ? ' checked' : '') + '> Direct ancestors only</label><button class="btn" id="map-fit">Show all</button></div>' +
@@ -973,7 +999,7 @@
       if (e.target.id === 'g0') { st.g0 = Math.min(v, st.g1); e.target.value = st.g0; } else { st.g1 = Math.max(v, st.g0); e.target.value = st.g1; }
       show();
     });
-    document.getElementById('map-fit').addEventListener('click', function () { m.fit(); });
+    document.getElementById('map-fit').addEventListener('click', function () { m.fit(data.list.length ? null : K.towns); });
     panel.addEventListener('click', function (e) {
       if (e.target.closest('#km-x')) { panel.hidden = true; return; }
       var a = /[#&]tab=person&p=([^&]+)/.exec((e.target.closest('a[href]') || { getAttribute: function () { return ''; } }).getAttribute('href') || '');
@@ -986,7 +1012,8 @@
       var mid = function (k) { var v = data.list.map(function (p) { return p[k]; }).sort(function (a, b) { return a - b; }); return v[v.length >> 1]; };
       var la = mid('lat'), lo = mid('lon');
       var home = data.list.filter(function (p) { return Math.abs(p.lat - la) < 0.6 && Math.abs(p.lon - lo) < 0.85; });
-      m.fit(home.length * 2 >= data.list.length ? home : data.list);
+      // with nobody placed, the map opens on the towns the family lists, and on the whole world if it lists none
+      m.fit(!data.list.length ? K.towns : home.length * 2 >= data.list.length ? home : data.list);
     }
   }
   // One person's places, in the order they come in the life: the towns their facts name, best evidence first, each marked once.
@@ -1016,7 +1043,7 @@
     out.forEach(function (s, i) { s.text = String(i + 1); s.what = s.did.map(function (w) { return w + (s.by[w].length ? ' ' + s.by[w].sort().join(', ') : ''); }).join('; '); s.label = s.name + ': ' + s.what; });
     return out;
   }
-  function onMap(list) { var home = list.filter(inBritain); return home.length ? home : list; }      // someone whose whole life was overseas still has a map
+  function onMap(list) { var home = list.filter(inBritain); return home.length ? home : list; }      // someone whose whole life was elsewhere still has a map
   function spotsHTML(id) {
     var list = spots(id);
     return list.length ? '<h3>Places</h3><div class="spots"><div class="spotmap" data-spots="' + esc(id) + '"></div><ol>' + list.map(function (s) { return '<li><b>' + esc(s.name) + '</b> ' + esc(s.what) + (onMap(list).indexOf(s) < 0 ? ' <span class="dim">(not on the map)</span>' : '') + '</li>'; }).join('') + '</ol></div>' : '';
