@@ -4,7 +4,7 @@
  * check it without a page.
  *
  *   var K = KinEngine(data)          data as tools/export_data.py writes it
- *   K.year(id | date)                a year from a kintrace date ("1868-03-02", "~1868", "1868")
+ *   K.year(id | date)                a year from a record date ("1868-03-02", "~1868", "1868")
  *   K.ancestors(id)                  Map id -> { gen, ahn: [ahnentafel numbers] }
  *   K.ahnentafel(id, gens)           array, index = ahnentafel number, value = id or undefined
  *   K.descendants(id)                Map id -> generation below

@@ -139,7 +139,7 @@
     // sources and research
     "What the trees cite. A family tree as a source is another person's compilation.": 'Det slektstrærne viser til. Et slektstre som kilde er en annen persons sammenstilling.',
     'Id': 'Id', 'Title': 'Tittel', 'Kind': 'Type', 'Repository': 'Arkiv', 'Wanted': 'Ønsket', 'Research queue': 'Forskningskø',
-    'The leads kintrace will work, in its own order of chance × value ÷ cost.': 'Sporene kintrace vil arbeide med, i sin egen rekkefølge etter sjanse × verdi ÷ kostnad.',
+    'What is being looked for, and where it stands, from the family\'s research queue.': 'Hva det letes etter, og hvor det står, fra familiens forskningskø.',
     'Lead': 'Spor', 'Status': 'Status', 'Priority': 'Prioritet', 'Goal': 'Mål', 'Record sets': 'Kildesamlinger', 'The queue is empty.': 'Køen er tom.',
     // checks
     'Died before birth': 'Død før fødsel', 'Birth years disagree': 'Fødselsår stemmer ikke overens', 'Possible duplicate': 'Mulig dublett',

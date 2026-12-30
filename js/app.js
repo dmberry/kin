@@ -1218,7 +1218,7 @@
     var wantedHTML = '<h2><b class="todo-i">i</b> To look up</h2><p class="lede">What is wanted for each person, from their record. Direct ancestors first. A person with this mark in the tree has an entry here.</p>' +
       (wanted.length ? '<table><thead><tr><th>Person</th><th>To ' + (KNOWN ? 'you' : esc(twoNames(ROOT))) + '</th><th>Wanted</th></tr></thead><tbody>' + wanted.map(function (w) {
         return '<tr><td style="white-space:nowrap">' + linkLife(w.id) + '</td><td class="dim" style="white-space:nowrap">' + esc(relTo(w.id)) + '</td><td>' + linkNames(esc(w.text), w.id) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="empty-note">Nothing listed.</p>');
-    return wantedHTML + '<h2 style="margin-top:26px">Research queue</h2><p class="lede">The leads kintrace will work, in its own order of chance × value ÷ cost.</p>' +
+    return wantedHTML + '<h2 style="margin-top:26px">Research queue</h2><p class="lede">What is being looked for, and where it stands, from the family\'s research queue.</p>' +
       (leads.length ? '<table><thead><tr><th>Lead</th><th>Status</th><th class="num">Priority</th><th>Person</th><th>Goal</th><th>Record sets</th></tr></thead><tbody>' + leads.map(function (l) {
         return '<tr><td>' + esc(l.id) + '</td><td>' + esc(l.status) + (l.after ? ' <span class="dim small">after ' + esc([].concat(l.after).join(', ')) + '</span>' : '') + '</td><td class="num">' + pri(l).toFixed(2) + '</td><td>' + link(l.person) + '</td><td>' + esc(l.goal) + '<br><span class="dim small">' + esc(l.notes || '') + '</span></td><td class="small">' + esc([].concat(l.record_sets || []).join('; ')) + '</td></tr>';
       }).join('') + '</tbody></table>' : '<p class="empty-note">The queue is empty.</p>');
