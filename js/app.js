@@ -54,7 +54,7 @@
   // The menu: six sections, and a second row for a section with more than one page. [section, [[tab, label], ...]]
   var MENU = [['Tree', [['pedigree', 'Tree'], ['fan', 'Fan'], ['relation', 'Relationship']]], ['Person', [['person', 'Person']]],
     ['People', [['people', 'Everyone'], ['surnames', 'Surnames'], ['households', 'Households']]], ['Places', [['map', 'Map'], ['places', 'Places of birth'], ['burials', 'Burials']]],
-    ['Photographs', [['photos', 'Photographs']]], ['Research', [['research', 'To look up'], ['checks', 'Checks'], ['sources', 'Sources'], ['overview', 'Overview']]]];
+    ['Pictures', [['photos', 'Pictures']]], ['Research', [['research', 'To look up'], ['checks', 'Checks'], ['sources', 'Sources'], ['overview', 'Overview']]]];
 
   // ---------- helpers ----------
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -737,7 +737,7 @@
   var GROUPS = (D.groups || []).filter(function (g) { return g.img; }), picUrls = {};
   function groupCaption(g) {
     var who = (g.people || []).map(function (x) { return P[x] ? link(x) : esc(x); }), all = who.concat(g.others ? [esc(g.others)] : []).join(', ');
-    return '<b>' + esc(g.title || 'Photograph') + '</b>' + (g.date ? ', ' + esc(g.date) : '') + (g.where ? ', ' + esc(g.where) : '') +
+    return '<b>' + esc(g.title || 'Picture') + '</b>' + (g.date ? ', ' + esc(g.date) : '') + (g.where ? ', ' + esc(g.where) : '') +
       (all ? '. ' + (g.place ? 'Connected with' : g.order ? esc(g.order.charAt(0).toUpperCase() + g.order.slice(1)) : 'In the picture') + ': ' + all : '') +
       (g.by && P[g.by] ? '. Taken' + (g.byNote ? ', ' + esc(g.byNote) + ',' : '') + ' by ' + link(g.by) : '') + '.' + (g.note ? ' ' + esc(g.note) : '');
   }
@@ -770,13 +770,13 @@
   new MutationObserver(fillPictures).observe(document.body, { childList: true, subtree: true });
   function photosHTML(id) {
     var mine = GROUPS.filter(function (g) { return (g.people || []).indexOf(id) >= 0 || g.by === id; });
-    return mine.length ? '<h3>Photographs</h3><div class="docs photos">' + mine.map(figureHTML).join('') + '</div>' : '';
+    return mine.length ? '<h3>Pictures</h3><div class="docs photos">' + mine.map(figureHTML).join('') + '</div>' : '';
   }
-  // The Photographs tab: grouped by theme, in the order of the family's list, with a row of links to each theme.
+  // The Pictures tab (photographs, and pictures of places, documents and newspapers): grouped by theme, in the order of the family's list, with a row of links to each theme.
   V.photos = function () {
     var themes = [], at = {};
     GROUPS.forEach(function (g) { var t = g.theme || 'Others'; if (!at[t]) themes.push(at[t] = { name: t, list: [] }); at[t].list.push(g); });
-    return '<h2>Photographs</h2><p class="lede">' + GROUPS.length + ' held. A photograph also appears on the page of each person named in it.</p>' +
+    return '<h2>Pictures</h2><p class="lede">' + GROUPS.length + ' held. A picture also appears on the page of each person named in it.</p>' +
       (themes.length > 1 ? '<p class="themes">' + themes.map(function (t, i) { return '<a class="chip record" href="#" data-theme="' + i + '">' + esc(t.name) + ' <span class="dim">' + t.list.length + '</span></a>'; }).join('') + '</p>' : '') +
       (themes.map(function (t, i) { return '<h3 class="theme" id="theme-' + i + '">' + esc(t.name) + ' <span class="dim">' + t.list.length + '</span></h3><div class="docs photos gallery">' + t.list.map(figureHTML).join('') + '</div>'; }).join('') || '<p class="empty-note">None yet.</p>');
   };

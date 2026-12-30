@@ -76,7 +76,7 @@
     // the menu
     'Tree': 'Tre', 'Fan': 'Vifte', 'Relationship': 'Slektskap', 'Person': 'Person', 'People': 'Personer', 'Everyone': 'Alle',
     'Surnames': 'Etternavn', 'Households': 'Husstander', 'Places': 'Steder', 'Map': 'Kart', 'Places of birth': 'Fødesteder',
-    'Burials': 'Gravsteder', 'Photographs': 'Fotografier', 'Research': 'Forskning', 'To look up': 'Å slå opp', 'Checks': 'Kontroller',
+    'Burials': 'Gravsteder', 'Pictures': 'Bilder', 'Photographs': 'Fotografier', 'Research': 'Forskning', 'To look up': 'Å slå opp', 'Checks': 'Kontroller',
     'Sources': 'Kilder', 'Overview': 'Oversikt',
     // the top bar and the passphrase screen
     'Find a person': 'Finn en person', 'Who are you?': 'Hvem er du?', 'You:': 'Du:', 'Not me': 'Ikke meg', 'This is me': 'Dette er meg',
@@ -120,7 +120,7 @@
     // recordings, documents and photographs
     'Play the recording': 'Spill av opptaket', 'Play or pause': 'Spill av eller pause', 'Forward a minute': 'Ett minutt fram',
     'Position in the recording': 'Sted i opptaket', 'Speed': 'Hastighet', 'Transcript': 'Avskrift', 'Recordings': 'Opptak', 'Documents': 'Dokumenter',
-    'Photograph': 'Fotografi', 'Connected with': 'Knyttet til', 'In the picture': 'På bildet', 'This picture could not be opened': 'Bildet kunne ikke åpnes',
+    'Picture': 'Bilde', 'Photograph': 'Fotografi', 'Connected with': 'Knyttet til', 'In the picture': 'På bildet', 'This picture could not be opened': 'Bildet kunne ikke åpnes',
     'Others': 'Andre', 'None yet.': 'Ingen ennå.',
     // names
     'More on the name': 'Mer om navnet', 'What the dictionaries say': 'Hva oppslagsverkene sier', 'Where the name was found': 'Hvor navnet fantes',
@@ -216,7 +216,7 @@
     ['(\\d+) of (\\d+), (both sides|father\'s side|mother\'s side)(?:; first (\\d+) shown)?', function (m) { return m[1] + ' av ' + m[2] + ', ' + side(m[3]) + (m[4] ? '; de første ' + m[4] + ' vises' : ''); }],
     ['(\\d+) raised, (both sides|father\'s side|mother\'s side)', function (m) { return m[1] + ' meldt, ' + side(m[2]); }],
     ['(\\d+) census pages?, (both sides|father\'s side|mother\'s side)', function (m) { return m[1] + (m[1] === '1' ? ' folketellingsside, ' : ' folketellingssider, ') + side(m[2]); }],
-    ['(\\d+) held\\. A photograph also appears on the page of each person named in it\\.', '$1 i samlingen. Et fotografi vises også på siden til hver person som er navngitt på det.'],
+    ['(\\d+) held\\. A picture also appears on the page of each person named in it\\.', '$1 i samlingen. Et bilde vises også på siden til hver person som er navngitt på det.'],
     ['(Father|Mother) of (.+): not in the tree', function (m) { return (m[1] === 'Father' ? 'Far' : 'Mor') + ' til ' + m[2] + ': ikke i treet'; }],
     ['How (.+) is related', 'Hvordan $1 er i slekt'],
     ['You: (.+)', 'Du: $1'],
