@@ -375,6 +375,10 @@ figure.photo img[src] { min-height: 0; }
 .docview.waiting img { width: min(1100px, 92vw); filter: blur(3px); opacity: .7; }
 .themes { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
 .themes .chip { text-decoration: none; }
+.themes .chip.on { background: var(--ultra); border-color: var(--ultra); color: var(--bg); }
+.themes .chip.on .dim { color: inherit; opacity: 0.8; }
+.themes .chip.none { opacity: 0.45; }
+.pic-tools .seg .count { font-weight: 500; opacity: 0.7; margin-left: 2px; }
 h3.theme { margin: 26px 0 8px; scroll-margin-top: 12px; }
 h3.theme .dim { font-weight: 400; font-size: 12px; }
 .gallery { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px 12px; }

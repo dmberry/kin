@@ -772,17 +772,40 @@
     var mine = GROUPS.filter(function (g) { return (g.people || []).indexOf(id) >= 0 || g.by === id; });
     return mine.length ? '<h3>Pictures</h3><div class="docs photos">' + mine.map(figureHTML).join('') + '</div>' : '';
   }
-  // The Pictures tab (photographs, and pictures of places, documents and newspapers): grouped by theme, in the order of the family's list, with a row of links to each theme.
+  // The Pictures tab (photographs, and pictures of places, documents and newspapers): grouped by theme, in the order of
+  // the family's list. Three filters narrow it: the kind of picture (`kind:` in groups.json, or a place for `place: true`),
+  // a theme, and words found in the caption or the names of the people in it.
+  var KINDS = [['photo', 'Photographs'], ['place', 'Places'], ['newspaper', 'Newspapers'], ['document', 'Documents']];
+  function kindOf(g) { return g.kind || (g.place ? 'place' : 'photo'); }
+  function picWords(g) {
+    return [g.title, g.date, g.where, g.note, g.others, g.theme, g.by && !P[g.by] ? g.by : ''].concat((g.people || []).map(function (x) { return P[x] ? P[x].name : x; }))
+      .join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
   V.photos = function () {
-    var themes = [], at = {};
-    GROUPS.forEach(function (g) { var t = g.theme || 'Others'; if (!at[t]) themes.push(at[t] = { name: t, list: [] }); at[t].list.push(g); });
+    var themes = [], at = {}, kinds = {};
+    GROUPS.forEach(function (g) { var t = g.theme || 'Others'; if (!at[t]) themes.push(at[t] = { name: t, list: [] }); at[t].list.push(g); kinds[kindOf(g)] = (kinds[kindOf(g)] || 0) + 1; });
+    var q = (st.pq || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().split(/\s+/).filter(Boolean);
+    function shown(g) { return (!st.pk || kindOf(g) === st.pk) && (st.pt == null || (g.theme || 'Others') === st.pt) && q.every(function (w) { return picWords(g).indexOf(w) >= 0; }); }
+    var list = themes.map(function (t) { return { name: t.name, all: t.list.length, list: t.list.filter(shown) }; }), n = list.reduce(function (s, t) { return s + t.list.length; }, 0);
+    var many = KINDS.filter(function (k) { return kinds[k[0]]; });
     return '<h2>Pictures</h2><p class="lede">' + GROUPS.length + ' held. A picture also appears on the page of each person named in it.</p>' +
-      (themes.length > 1 ? '<p class="themes">' + themes.map(function (t, i) { return '<a class="chip record" href="#" data-theme="' + i + '">' + esc(t.name) + ' <span class="dim">' + t.list.length + '</span></a>'; }).join('') + '</p>' : '') +
-      (themes.map(function (t, i) { return '<h3 class="theme" id="theme-' + i + '">' + esc(t.name) + ' <span class="dim">' + t.list.length + '</span></h3><div class="docs photos gallery">' + t.list.map(figureHTML).join('') + '</div>'; }).join('') || '<p class="empty-note">None yet.</p>');
+      (GROUPS.length > 1 ? '<div class="tools pic-tools">' +
+        (many.length > 1 ? '<span class="seg" role="group" aria-label="Kind of picture"><button data-pk=""' + (!st.pk ? ' class="on"' : '') + '>All</button>' +
+          many.map(function (k) { return '<button data-pk="' + k[0] + '"' + (st.pk === k[0] ? ' class="on"' : '') + '>' + k[1] + ' <span class="count">' + kinds[k[0]] + '</span></button>'; }).join('') + '</span>' : '') +
+        '<input type="search" id="pq" placeholder="Name, place or words" value="' + esc(st.pq || '') + '" size="22">' +
+        (n < GROUPS.length ? '<span>' + n + ' of ' + GROUPS.length + ' shown</span>' : '') + '</div>' : '') +
+      (themes.length > 1 ? '<p class="themes">' + list.map(function (t) {
+        var on = st.pt === t.name;
+        return '<a class="chip record' + (on ? ' on' : '') + (t.list.length ? '' : ' none') + '" href="#" data-ptheme="' + esc(t.name) + '">' + esc(t.name) + ' <span class="dim">' + (t.list.length === t.all ? t.all : t.list.length + ' / ' + t.all) + '</span></a>';
+      }).join('') + '</p>' : '') +
+      (list.filter(function (t) { return t.list.length; }).map(function (t) {
+        return '<h3 class="theme">' + esc(t.name) + ' <span class="dim">' + t.list.length + '</span></h3><div class="docs photos gallery">' + t.list.map(figureHTML).join('') + '</div>';
+      }).join('') || '<p class="empty-note">' + (GROUPS.length ? 'No picture fits.' : 'None yet.') + '</p>');
   };
   document.addEventListener('click', function (e) {
-    var a = e.target.closest && e.target.closest('[data-theme]'), h = a && document.getElementById('theme-' + a.getAttribute('data-theme'));
-    if (h) { e.preventDefault(); h.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    var k = e.target.closest && e.target.closest('[data-pk]'), th = e.target.closest && e.target.closest('[data-ptheme]');
+    if (k) { st.pk = k.getAttribute('data-pk') || null; render(true); }
+    else if (th) { e.preventDefault(); var name = th.getAttribute('data-ptheme'); st.pt = st.pt === name ? null : name; render(true); }
   });
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('[data-group]');
@@ -1280,7 +1303,10 @@
     else if (t.dataset.sort) { if (st.sort === t.dataset.sort) st.dir = -st.dir; else { st.sort = t.dataset.sort; st.dir = 1; } render(true); }
     else if (t.dataset.p) go({ p: t.dataset.p });
   });
-  main.addEventListener('input', function (e) { if (e.target.id === 'q') { st.q = e.target.value; render({ id: 'q', pos: e.target.selectionStart }); } });
+  main.addEventListener('input', function (e) {
+    if (e.target.id === 'q') { st.q = e.target.value; render({ id: 'q', pos: e.target.selectionStart }); }
+    else if (e.target.id === 'pq') { st.pq = e.target.value; render({ id: 'pq', pos: e.target.selectionStart }); }
+  });
   main.addEventListener('change', function (e) {
     var t = e.target;
     if (t.id === 'direct') { st.direct = t.checked; render(true); }

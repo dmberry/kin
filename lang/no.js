@@ -185,6 +185,7 @@
     'What is wanted for each person, from their record. Direct ancestors first. A person with this mark in the tree has an entry here.':
       'Hva som ønskes for hver person, ut fra oppføringen deres. Direkte aner først. En person med dette merket i treet har en oppføring her.',
     'you': 'deg', 'Father, possibly': 'Far, muligens', 'Mother, possibly': 'Mor, muligens',
+    'Newspapers': 'Aviser', 'Kind of picture': 'Slags bilde', 'Name, place or words': 'Navn, sted eller ord', 'No picture fits.': 'Ingen bilder passer.',
     'Size of the tree': 'Størrelse på treet', 'Smaller': 'Mindre', 'Larger': 'Større',
     'To you': 'Til deg', 'How you are related': 'Hvordan du er i slekt',
     'Kin bench': 'Kin bench', 'OpenStreetMap': 'OpenStreetMap', 'i': 'i', '+10s': '+10s', '+1m': '+1m', '−10s': '−10s'
@@ -219,6 +220,10 @@
     ['(\\d+) held\\. A picture also appears on the page of each person named in it\\.', '$1 i samlingen. Et bilde vises også på siden til hver person som er navngitt på det.'],
     ['(Father|Mother) of (.+): not in the tree', function (m) { return (m[1] === 'Father' ? 'Far' : 'Mor') + ' til ' + m[2] + ': ikke i treet'; }],
     ['How (.+) is related', 'Hvordan $1 er i slekt'],
+    ['(\\d+) of (\\d+) shown', '$1 av $2 vises'],
+    // a picture's caption: the date and place before "Connected with" or "In the picture" are the record's own
+    ['(.*)\\. (Connected with|In the picture):', function (m) { return m[1] + '. ' + (m[2] === 'Connected with' ? 'Knyttet til' : 'På bildet') + ':'; }],
+    ['(\\d+) / (\\d+)', '$1 / $2'],
     ['You: (.+)', 'Du: $1'],
     ['You are (.+)\\. Click to change', 'Du er $1. Klikk for å endre'],
     ['You are (.+)\\.', 'Du er $1.'],
