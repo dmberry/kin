@@ -186,6 +186,27 @@
       'Hva som ønskes for hver person, ut fra oppføringen deres. Direkte aner først. En person med dette merket i treet har en oppføring her.',
     'you': 'deg', 'Father, possibly': 'Far, muligens', 'Mother, possibly': 'Mor, muligens',
     'Newspapers': 'Aviser', 'Kind of picture': 'Slags bilde', 'Name, place or words': 'Navn, sted eller ord', 'No picture fits.': 'Ingen bilder passer.',
+    // the help page
+    'What the marks mean': 'Hva merkene betyr', 'How sure a fact is': 'Hvor sikker en opplysning er',
+    'Every fact carries a dot. Rest the pointer on a dot, or tap it, to see its meaning.': 'Hver opplysning har en prikk. Hold pekeren over en prikk, eller trykk på den, for å se hva den betyr.',
+    'read in a record': 'lest i en kilde', 'strong evidence, not read in a record': 'sterke holdepunkter, ikke lest i en kilde',
+    'what the family or a family tree says': 'det familien eller et slektstre sier', 'some evidence, not proved': 'noen holdepunkter, ikke bevist',
+    'A fact becomes documented only when the record has been seen. Where the evidence allows more than one answer, each is given, the likeliest first. Possible facts are left off the maps.':
+      'En opplysning blir dokumentert først når kilden er sett. Der kildene gir rom for mer enn ett svar, vises hvert av dem, det mest sannsynlige først. Mulige opplysninger er ikke med på kartene.',
+    'The boxes in the tree': 'Boksene i treet', 'a man': 'en mann', 'a woman': 'en kvinne',
+    'what is known of this person comes only from family trees': 'det som er kjent om denne personen, kommer bare fra slektstrær',
+    'the line goes further back: click to follow it': 'linjen går lenger tilbake: klikk for å følge den', 'the line stops here: no parents are known': 'linjen stopper her: ingen foreldre er kjent',
+    'a possible parent, not proved': 'en mulig forelder, ikke bevist', 'hide a branch of the tree, and bring it back': 'skjul en gren av treet, og hent den tilbake',
+    "the person's card: rest the pointer on it, or click to hold it open. Stronger where something is still to be looked up": 'personens kort: hold pekeren over det, eller klikk for å holde det åpent. Sterkere der noe ennå skal slås opp',
+    'someone marked as notable': 'en som er merket som bemerkelsesverdig', "Beside a person's name": 'Ved siden av en persons navn',
+    'at least one fact rests on a record': 'minst én opplysning hviler på en kilde', 'every fact rests on family trees': 'hver opplysning hviler på slektstrær',
+    'nothing is cited yet': 'ingenting er henvist til ennå', 'Who you are': 'Hvem du er', 'Relationships are counted from one person. Press': 'Slektskap regnes fra én person. Trykk',
+    'and choose yourself, and the site speaks of "your grandmother". Until then it names the person it counts from. The choice is kept in your browser.':
+      'og velg deg selv, så snakker siden om «din bestemor». Til da navngir den personen den regner fra. Valget lagres i nettleseren din.',
+    'Places and maps': 'Steder og kart',
+    'The map shows where people were born, lived or died, keeping to the parts of the world the family lived in. Places further off are counted in words, and':
+      'Kartet viser hvor folk ble født, bodde eller døde, og holder seg til de delene av verden familien levde i. Steder lenger unna telles i ord, og',
+    'brings them in.': 'tar dem med.',
     'Size of the tree': 'Størrelse på treet', 'Smaller': 'Mindre', 'Larger': 'Større',
     'To you': 'Til deg', 'How you are related': 'Hvordan du er i slekt',
     'Kin bench': 'Kin bench', 'OpenStreetMap': 'OpenStreetMap', 'i': 'i', '+10s': '+10s', '+1m': '+1m', '−10s': '−10s'
@@ -224,6 +245,7 @@
     // a picture's caption: the date and place before "Connected with" or "In the picture" are the record's own
     ['(.*)\\. (Connected with|In the picture):', function (m) { return m[1] + '. ' + (m[2] === 'Connected with' ? 'Knyttet til' : 'På bildet') + ':'; }],
     ['(\\d+) / (\\d+)', '$1 / $2'],
+    ['(Documented|Probable|Family information|Possible): (.+)', '{$1}: {$2}'],
     ['You: (.+)', 'Du: $1'],
     ['You are (.+)\\. Click to change', 'Du er $1. Klikk for å endre'],
     ['You are (.+)\\.', 'Du er $1.'],

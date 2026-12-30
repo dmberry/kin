@@ -160,7 +160,9 @@
     if (kept === id) return '<button class="btn" data-me="">Not me</button>';
     return KNOWN && id === ROOT ? '' : '<button class="btn" data-me="' + esc(id) + '">This is me</button>';
   }
-  function grade(g) { return '<i class="grade ' + esc(g || 'F') + '" title="' + ({ D: 'Documented', P: 'Probable', H: 'Possible' }[g] || 'Family information') + '"></i>'; }
+  // How sure a fact is. The dot says so when the pointer rests on it, or when it is tapped; the help page explains all four.
+  var GRADES = { D: ['Documented', 'read in a record'], P: ['Probable', 'strong evidence, not read in a record'], F: ['Family information', 'what the family or a family tree says'], H: ['Possible', 'some evidence, not proved'] };
+  function grade(g) { var w = GRADES[g] || GRADES.F; return '<i class="grade ' + esc(GRADES[g] ? g : 'F') + '" tabindex="0" role="img" aria-label="' + w[0] + ': ' + w[1] + '" data-tip="' + w[0] + ': ' + w[1] + '"></i>'; }
   function standingChip(id) {
     var s = K.standing(id);
     return s === 'record' ? '<span class="chip record" title="At least one citation is to a record set">cites records</span>'
@@ -301,6 +303,29 @@
   var tb = { title: '', items: '' };
 
   var V = {};
+  // The help page: what each mark on the site means. Reached by the ? in the top bar.
+  V.help = function () {
+    function dot(g) { return '<tr><td>' + grade(g) + '<b>' + GRADES[g][0] + '</b></td><td>' + GRADES[g][1] + '</td></tr>'; }
+    function key(style, text) { return '<tr><td><i class="key" style="' + style + '"></i></td><td>' + text + '</td></tr>'; }
+    return '<h2>What the marks mean</h2>' +
+      '<h3>How sure a fact is</h3><p class="lede">Every fact carries a dot. Rest the pointer on a dot, or tap it, to see its meaning.</p>' +
+      '<table class="help"><tbody>' + dot('D') + dot('P') + dot('F') + dot('H') + '</tbody></table>' +
+      '<p class="small dim">A fact becomes documented only when the record has been seen. Where the evidence allows more than one answer, each is given, the likeliest first. Possible facts are left off the maps.</p>' +
+      '<h3>The boxes in the tree</h3><table class="help"><tbody>' +
+      key('background:var(--male-soft);border-left:3px solid var(--male)', 'a man') + key('background:var(--female-soft);border-left:3px solid var(--female)', 'a woman') +
+      key('border-bottom:3px solid var(--maple)', 'what is known of this person comes only from family trees') +
+      key('border-right:3px solid var(--ultra)', 'the line goes further back: click to follow it') + key('border-right:3px dotted var(--verm)', 'the line stops here: no parents are known') +
+      key('border:1px dashed var(--grey)', 'a possible parent, not proved') +
+      '<tr><td><b class="fold-key">−</b> <b class="fold-key">+</b></td><td>hide a branch of the tree, and bring it back</td></tr>' +
+      '<tr><td><b class="todo-i">i</b></td><td>the person\'s card: rest the pointer on it, or click to hold it open. Stronger where something is still to be looked up</td></tr>' +
+      '<tr><td><b class="star">★</b></td><td>someone marked as notable</td></tr></tbody></table>' +
+      '<h3>Beside a person\'s name</h3><table class="help"><tbody>' +
+      '<tr><td><span class="chip record">cites records</span></td><td>at least one fact rests on a record</td></tr>' +
+      '<tr><td><span class="chip trees">trees only</span></td><td>every fact rests on family trees</td></tr>' +
+      '<tr><td><span class="chip">no citation</span></td><td>nothing is cited yet</td></tr></tbody></table>' +
+      '<h3>Who you are</h3><p>Relationships are counted from one person. Press <b>Who are you?</b> and choose yourself, and the site speaks of "your grandmother". Until then it names the person it counts from. The choice is kept in your browser.</p>' +
+      '<h3>Places and maps</h3><p>The map shows where people were born, lived or died, keeping to the parts of the world the family lived in. Places further off are counted in words, and <b>Show all</b> brings them in.</p>';
+  };
 
   V.overview = function () {
     var sc = scope(), list = K.ids.filter(inScope);
@@ -1266,6 +1291,20 @@
   document.getElementById('people-list').innerHTML = K.ids.slice().sort(function (a, b) { return P[a].name.localeCompare(P[b].name); }).map(function (id) { return '<option value="' + esc(label(id)) + '">'; }).join('');
   var theme = localStorage.getItem('kin.theme') || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   document.documentElement.dataset.theme = theme;
+  // The meaning of a dot, as a small label: on the pointer resting, or on a tap where there is no pointer to rest.
+  var tip = document.createElement('div');
+  tip.className = 'tip'; tip.hidden = true; tip.setAttribute('role', 'tooltip');
+  document.body.appendChild(tip);
+  function showTip(el) {
+    tip.textContent = el.getAttribute('data-tip'); tip.hidden = false;
+    var r = el.getBoundingClientRect(), w = tip.offsetWidth;
+    tip.style.left = Math.max(6, Math.min(window.innerWidth - w - 6, r.left + r.width / 2 - w / 2)) + 'px';
+    tip.style.top = (r.top - tip.offsetHeight - 6 < 4 ? r.bottom + 6 : r.top - tip.offsetHeight - 6) + 'px';
+  }
+  document.addEventListener('mouseover', function (e) { var el = e.target.closest && e.target.closest('[data-tip]'); if (el) showTip(el); else tip.hidden = true; });
+  document.addEventListener('focusin', function (e) { if (e.target.matches && e.target.matches('[data-tip]')) showTip(e.target); });
+  document.addEventListener('click', function (e) { var el = e.target.closest && e.target.closest('[data-tip]'); if (el) { e.preventDefault(); showTip(el); } else tip.hidden = true; });
+  ['wheel', 'touchmove'].forEach(function (ev) { main.addEventListener(ev, function () { tip.hidden = true; }, { passive: true }); });      // the visitor moving the page, not the page settling
   document.getElementById('theme').addEventListener('click', function () {
     theme = theme === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.theme = theme;

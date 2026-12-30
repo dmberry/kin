@@ -43,7 +43,7 @@
     if (out == null) { missed[inner] = (missed[inner] || 0) + 1; return text; }
     return text.slice(0, text.indexOf(inner)) + out + text.slice(text.indexOf(inner) + inner.length);
   }
-  var ATTRS = ['title', 'placeholder', 'aria-label', 'alt'], done = new WeakMap();      // done: a piece of text already put into the language
+  var ATTRS = ['title', 'placeholder', 'aria-label', 'alt', 'data-tip'], done = new WeakMap();      // done: a piece of text already put into the language
   function element(el) {
     for (var i = 0; i < ATTRS.length; i++) {
       var v = el.getAttribute(ATTRS[i]), was = done.get(el) || {};

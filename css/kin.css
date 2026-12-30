@@ -460,3 +460,14 @@ h3.theme .dim { font-weight: 400; font-size: 12px; }
   .tb-items { margin-left: 0; }
   .stepper b { min-width: 34px; }
 }
+
+/* the meaning of a dot, and the help page */
+.grade[data-tip] { cursor: help; }
+.tip { position: fixed; z-index: 60; max-width: 260px; padding: 4px 8px; border-radius: var(--radius); background: var(--ink); color: var(--bg); font: 500 12px/1.35 var(--sans); pointer-events: none; box-shadow: 0 2px 8px rgba(0,0,0,0.18); }
+.tip[hidden] { display: none; }
+.help-btn { text-decoration: none; font: 700 13px var(--sans); line-height: 20px; }
+.help-btn:hover { text-decoration: none; }
+table.help { width: auto; margin: 6px 0 10px; }
+table.help td { padding: 5px 14px 5px 0; vertical-align: middle; border-bottom: 1px solid var(--rule); font-size: 13.5px; }
+table.help td:first-child { white-space: nowrap; }
+table.help .key { display: inline-block; width: 34px; height: 18px; border: 1px solid var(--rule); border-radius: 4px; vertical-align: middle; }
